@@ -137,6 +137,17 @@ Create a Strapi role "Admin" for staff accounts with the find/update permissions
 restrict Authenticated to own records, and change `isAdmin()` (`lib/auth/roles.ts`) to
 `role.type === "admin"` (the verified `/users/me?populate=role` response already has it).
 
+### Kept for a future manual-payments screen (no UI yet)
+These admin-only server actions have no page today but are kept on purpose, for recording
+cash / bank-transfer payments by hand later. All check `requireAdmin()` (verified identity):
+- `actions/enrollment/mark-paid.actions.ts` — `markEnrollmentPaidAction` (mark paid + batch)
+- `actions/payment/create-payment.actions.ts` — `createPaymentAction` (+ audit log)
+- `actions/payment/update-payment.actions.ts` — `updatePaymentAction`, `deletePaymentAction`
+- `actions/payment/payment-dues.actions.ts` — `createPaymentDueAction`, `createPaymentDuesBatchAction`,
+  `updatePaymentDueAction`, `markPaymentDueAsPaidAction`, `deletePaymentDueAction`
+When the screen is built, have these use `strapiWriteToken()` (server token) like the
+verified checkout, and write an audit entry for every manual change.
+
 ### Known performance issue: `AdminPaymentsSection` loads everything
 The admin Payments page (`features/admin/payments/useAdminPayments.ts`, logic kept from the
 old `AdminPaymentsSection`) loads **all** payments, all dues and the first 100 enrollees and
