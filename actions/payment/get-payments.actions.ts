@@ -1,5 +1,7 @@
 "use server";
 
+import { adminReadToken } from "@/lib/auth/admin-token";
+
 import { fetchPaymentsByEnrollment, fetchAllPayments } from "@/lib/services/payment.service";
 import { getAuthUser } from "@/lib/auth/get-auth-user";
 import { isAdmin } from "@/lib/auth/roles";
@@ -20,7 +22,7 @@ export async function getPaymentsByEnrollment(enrollmentDocumentId: string) {
       return { success: false, message: "Enrollment document ID is required", data: [] };
     }
 
-    const data = await fetchPaymentsByEnrollment(enrollmentDocumentId, token);
+    const data = await fetchPaymentsByEnrollment(enrollmentDocumentId, adminReadToken(token));
 
     return { success: true, data };
   } catch (error) {
@@ -45,7 +47,7 @@ export async function getAllPayments() {
       return { success: false, message: "Forbidden", data: [] };
     }
 
-    const data = await fetchAllPayments(token);
+    const data = await fetchAllPayments(adminReadToken(token));
 
     return { success: true, data };
   } catch (error) {

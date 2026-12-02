@@ -1,12 +1,11 @@
-import { notFound } from "next/navigation";
+import { SupportInbox } from "@/features/admin/support/SupportInbox";
 import { Support } from "@/features/student/support/Support";
 import { requireDashboardUser } from "@/lib/auth/dashboard-user";
 import { requireNewFeatures } from "@/lib/config/features";
 
-/** Flag-only (mock data, see BACKEND_TODO.md). The admin version is Module 7. */
+/** Flag only (mock data shared by the admin and student sides; see BACKEND_TODO.md). */
 export default async function Page() {
   requireNewFeatures();
   const { admin } = await requireDashboardUser();
-  if (admin) notFound();
-  return <Support />;
+  return admin ? <SupportInbox /> : <Support />;
 }

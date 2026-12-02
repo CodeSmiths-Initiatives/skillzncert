@@ -15,14 +15,16 @@ import {
   createBatchChangeRequest,
   fetchBatchChangeRequests,
   fetchHybridDays,
+  getHybridPlan,
   saveHybridDays,
 } from "@/lib/services/schedule-request.service";
 import { createTicket, fetchTickets, replyToTicket } from "@/lib/services/support-ticket.service";
 import { getEnrollmentData } from "@/lib/services/enrollment.service";
+import { APPLICATION_TO_PLAN_CATEGORY } from "@/lib/payments/pricing";
 import type { Announcement } from "@/lib/types/announcement.types";
 import type { DataDelivery, DataLineChangeRequest, DataNetwork } from "@/lib/types/free-data.types";
 import type { ReferralSummary } from "@/lib/types/referral.types";
-import type { BatchChangeRequest, HybridDaysPreference } from "@/lib/types/schedule-request.types";
+import type { BatchChangeRequest, HybridDaysPreference, HybridPlan } from "@/lib/types/schedule-request.types";
 import type { BatchType } from "@/lib/types/schedule.types";
 import type { SupportTicket, TicketCategory } from "@/lib/types/support.types";
 import type { WeekDay } from "@/lib/types/application.types";
@@ -37,11 +39,11 @@ async function session() {
   return requireUser();
 }
 
-async function run<T>(fn: (s: { userId: number; token: string; username: string }) => Promise<T>): Promise<Result<T>> {
+async function run<T>(fn: (s: { userId: number; token: string; username: string; email: string }) => Promise<T>): Promise<Result<T>> {
   const s = await session();
   if (!s.ok) return s;
   try {
-    return { ok: true, data: await fn({ userId: s.user.id, token: s.token, username: s.user.username }) };
+    return { ok: true, data: await fn({ userId: s.user.id, token: s.token, username: s.user.username, email: s.user.email }) };
   } catch (error) {
     console.error("[student action]", error);
     return { ok: false, message: FAILED };
@@ -55,7 +57,12 @@ const CATEGORIES: TicketCategory[] = ["payment", "class", "account", "data", "ot
 
 /* Announcements */
 export async function getAnnouncementsAction(): Promise<Result<Announcement[]>> {
-  return run(({ token, userId }) => fetchAnnouncements(token, userId));
+  return run(async ({ token, userId }) => {
+    // Audience: the student's application category (all-audience posts always included)
+    const enrollment = await getEnrollmentData(userId, token).catch(() => null);
+    const audience = enrollment?.currentEducationLevel ? APPLICATION_TO_PLAN_CATEGORY[enrollment.currentEducationLevel] : undefined;
+    return fetchAnnouncements(token, userId, audience);
+  });
 }
 export async function markAnnouncementReadAction(id: unknown): Promise<Result<null>> {
   if (typeof id !== "string") return { ok: false, message: FAILED };
@@ -77,7 +84,9 @@ export async function requestBatchChangeAction(input: { from: unknown; to: unkno
   if (from === to) return { ok: false, message: "You're already in that batch." };
   if (reason.length < 10) return { ok: false, message: "Tell us briefly why you'd like to change (at least 10 characters)." };
   if (reason.length > 500) return { ok: false, message: "Please keep your reason under 500 characters." };
-  return run(({ token, userId }) => createBatchChangeRequest(token, userId, { fromTimeBatch: from, toTimeBatch: to, reason }));
+  return run(({ token, userId, username }) =>
+    createBatchChangeRequest(token, userId, { fromTimeBatch: from, toTimeBatch: to, reason, studentName: username })
+  );
 }
 export async function saveHybridDaysAction(days: unknown): Promise<Result<HybridDaysPreference>> {
   if (!Array.isArray(days) || days.some((d) => !DAYS.includes(d))) return { ok: false, message: "Choose your in-person days." };
@@ -123,7 +132,9 @@ export async function createTicketAction(input: { subject: unknown; category: un
   if (!CATEGORIES.includes(input.category as TicketCategory)) return { ok: false, message: "Choose a topic." };
   if (message.length < 10) return { ok: false, message: "Describe the problem in a sentence or two (at least 10 characters)." };
   if (message.length > 2000) return { ok: false, message: "Please keep your message under 2,000 characters." };
-  return run(({ token, userId }) => createTicket(token, userId, { subject, category: input.category as TicketCategory, message }));
+  return run(({ token, userId, username, email }) =>
+    createTicket(token, userId, { subject, category: input.category as TicketCategory, message }, { name: username, email })
+  );
 }
 export async function replyToTicketAction(input: { ticketId: unknown; message: unknown }): Promise<Result<SupportTicket>> {
   const message = typeof input.message === "string" ? input.message.trim() : "";
@@ -135,4 +146,9 @@ export async function replyToTicketAction(input: { ticketId: unknown; message: u
     if (!t) throw new Error("ticket not found");
     return t;
   });
+}
+
+/** The admin's online / in-person day plan per batch (flag only). */
+export async function getHybridPlanAction(): Promise<Result<HybridPlan>> {
+  return run(({ token }) => getHybridPlan(token));
 }

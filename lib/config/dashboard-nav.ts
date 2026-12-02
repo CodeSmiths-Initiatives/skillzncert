@@ -1,5 +1,6 @@
 import {
   CalendarDays,
+  Activity,
   CreditCard,
   Headphones,
   History,
@@ -59,7 +60,8 @@ const adminNav: NavGroup[] = [
     items: [
       { label: "Overview", href: "/dashboard", icon: LayoutDashboard, exact: true },
       { label: "Enrollees", href: "/dashboard/enrollees", icon: Users },
-      { label: "Payments", href: "/dashboard/payments", icon: CreditCard },
+      { label: "Payments", href: "/dashboard/payments", icon: CreditCard, exact: true },
+      { label: "Payment history", href: "/dashboard/payments/history", icon: History },
       { label: "Revenue sharing", href: "/dashboard/revenue", icon: PieChart, newFeature: true },
       { label: "Batch schedule", href: "/dashboard/schedule", icon: CalendarDays },
       { label: "Free data", href: "/dashboard/free-data", icon: Wifi, newFeature: true },
@@ -71,6 +73,7 @@ const adminNav: NavGroup[] = [
     label: "System",
     items: [
       { label: "Payment settings", href: "/dashboard/payment-settings", icon: Tag, newFeature: true },
+      { label: "Activity log", href: "/dashboard/activity", icon: Activity },
       { label: "Settings", href: "/dashboard/settings", icon: Settings },
     ],
   },

@@ -105,6 +105,68 @@ the tab before verify runs. It has no user session, so it needs `STRAPI_API_TOKE
 Until then: reopening `/payment/verify?reference=…`, or support using the reference from
 Paystack's receipt email, recovers the payment (verification is idempotent).
 
+## Admin dashboard (Module 7)
+
+### Immediate fix: admin-wide reads through `STRAPI_API_TOKEN`
+Every admin-wide read now runs on the server **after** `requireAdmin()` (identity verified
+with `/api/users/me`) and uses `adminReadToken()` → `STRAPI_API_TOKEN` when set:
+all enrollments, all payments, all payment dues, payments by enrollment, audit logs,
+dashboard metrics, batch statistics, monthly trends, revenue report, free-data lines.
+Students' own-record reads keep their own token (filtered by their user id).
+
+Give the API token (in addition to the Module 5 write permissions) **find/findOne** on:
+`enrollment`, `payment`, `payment-due`, `audit-log`, `weekly-schedule`, and `create` on `audit-log`.
+
+Once `STRAPI_API_TOKEN` is set, switch **off** these Authenticated-role permissions — they
+are what let any student read everyone's data directly from Strapi with their own token:
+- `enrollment` → **find** (all enrollments). Students read their own through
+  `GET /api/enrollments?filters[user][id][$eq]=<me>`, so keep `find` only if you add an
+  `is-owner` policy that forces that filter; otherwise switch it off and replace with a
+  custom `GET /api/enrollments/me` route. Same for **findOne**.
+- `payment` → **find**, **findOne** (all payments): students read theirs filtered by
+  `userDocumentId`; same note — owner policy or a `/payments/me` route.
+- `payment-due` → **find**, **findOne**: same as payments.
+- `audit-log` → **find**, **findOne**: admins only now. Keep **create** (students' actions
+  write audit entries) until audit writes also move to the server token.
+- `weekly-schedule` → keep **find** (timetables are not personal); switch off
+  **create/update/delete** (admins save through the server).
+This is an interim fix; the proper fix is the Admin role below.
+
+### Admin role
+Create a Strapi role "Admin" for staff accounts with the find/update permissions above,
+restrict Authenticated to own records, and change `isAdmin()` (`lib/auth/roles.ts`) to
+`role.type === "admin"` (the verified `/users/me?populate=role` response already has it).
+
+### Known performance issue: `AdminPaymentsSection` loads everything
+The admin Payments page (`features/admin/payments/useAdminPayments.ts`, logic kept from the
+old `AdminPaymentsSection`) loads **all** payments, all dues and the first 100 enrollees and
+filters in the browser. Fine for hundreds of records, slow for thousands. Fix: a Strapi
+endpoint (or the server-paged pattern used by Payment history) that merges payments + open
+dues with filters/paging on the server. Note the 100-enrollee lookup cap: names of students
+beyond the first 100 fall back to the email on the payment.
+
+### Plans & processing fee (payment settings editor)
+`plan` collection — `category` (enum online|siwes|post-secondary), `tier` (enum gold|silver|bronze),
+`planId` (string, unique), `name`, `amount`, `firstPayment`, `subsequentPayment` (integers, kobo),
+`instalments`, `intervalMonths` (integers), `features` (json), `active` (boolean).
+`payment-setting` single type — `processingFee` (integer, kobo). Then checkout reads these
+instead of `lib/payment-plans.ts` / `PLATFORM_FEE_KOBO`, and the preview editor
+(`lib/services/payment-settings.service.ts`) can write them. Admin role: full; Authenticated: find active plans.
+
+### Revenue sharing
+`revenue-partner` collection — `name`, `percent` (decimal), `active`, `effectiveFrom` (date);
+optional `revenue-payout` — `partner` (relation), `period`, `amount`, `paidAt`, `reference`.
+Until then the split lives in `lib/config/revenue-share.ts` (server-only, "confirm with finance").
+
+### Extra fields for the mock features
+- Announcements: `pinned` (boolean), `priority` (enum normal|important|urgent), `audience` (enum all|online|siwes|post-secondary).
+- Data deliveries: `method` (enum VTU app|Network app / USSD|Other), `transactionId` (string).
+- Support tickets: `assignedTo` (relation to user), `internalNote` (text).
+- Batch change approval: approving sets `enrollment.timeBatch`.
+- `hybrid-plan` collection: `timeBatch` (enum), `day` (enum Mon–Sat), `mode` (enum online|physical), unique per batch+day.
+- User notification preferences: `notifyEmail`, `notifySms`, `notifyPush`, `notifyNewPayment` (booleans). The Settings card is behind the flag until these exist.
+- Monthly trends: 6 count queries + one payments read per overview load; a custom aggregate endpoint would be faster later.
+
 ## Mock services
 
 Each service lives in `lib/services/`, keeps data **in server memory** (`mock-store.ts`) and

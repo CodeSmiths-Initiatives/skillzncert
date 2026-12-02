@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, CalendarPlus, Repeat, Users } from "lucide-react";
-import { getScheduleRequestsAction, requestBatchChangeAction, saveHybridDaysAction } from "@/actions/student/student.actions";
+import { getHybridPlanAction, getScheduleRequestsAction, requestBatchChangeAction, saveHybridDaysAction } from "@/actions/student/student.actions";
 import { EmptyState, LoadingBlock, MockBadge, PageHeader, Panel, SectionError, StatusPill } from "@/components/dashboard/ui";
 import { FormAlert } from "@/components/form/FormAlert";
 import { Button } from "@/components/ui/button";
@@ -156,10 +156,32 @@ export function ClassSchedule() {
               />
             )}
           </Panel>
+          {NEW_FEATURES_ENABLED && <HybridDays timeBatch={timeBatch} />}
           {NEW_FEATURES_ENABLED && enrollment?.isPaymentDone && <ScheduleRequests current={timeBatch} />}
         </div>
       </div>
     </div>
+  );
+}
+
+/* ---------- Flag only (mock): the admin's online / in-person plan for this batch ---------- */
+function HybridDays({ timeBatch }: { timeBatch: BatchType }) {
+  const [plan, setPlan] = useState<Partial<Record<WeekDay, "online" | "physical">> | null>(null);
+  useEffect(() => {
+    void getHybridPlanAction().then((r) => r.ok && setPlan(r.data[timeBatch] ?? {}));
+  }, [timeBatch]);
+  if (!plan) return null;
+  const inPerson = (Object.entries(plan) as [WeekDay, string][]).filter(([, m]) => m === "physical").map(([d]) => d);
+  return (
+    <Panel title={<span className="flex items-center gap-2">Hybrid classes <MockBadge /></span>}>
+      <p className="text-sm text-ink-2">
+        {inPerson.length ? (
+          <>In person on <b className="text-ink">{inPerson.join(", ")}</b>; other class days are online.</>
+        ) : (
+          "All classes for this batch are online for now."
+        )}
+      </p>
+    </Panel>
   );
 }
 

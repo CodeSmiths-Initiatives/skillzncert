@@ -1,5 +1,7 @@
 "use server";
 
+import { adminReadToken } from "@/lib/auth/admin-token";
+
 import { fetchDashboardMetrics } from "@/lib/services/dashboard.service";
 import { getAuthUser } from "@/lib/auth/get-auth-user";
 import { isAdmin, PermissionError } from "@/lib/auth/roles";
@@ -44,7 +46,7 @@ export async function getDashboardMetricsAction(): Promise<GetDashboardMetricsRe
     }
 
     // Step 3: Fetch metrics using service (safe to call now)
-    const result = await fetchDashboardMetrics(token);
+    const result = await fetchDashboardMetrics(adminReadToken(token));
 
     if (!result.success) {
       console.error("Metrics fetch failed:", result.error);

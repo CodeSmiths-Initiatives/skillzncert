@@ -1,4 +1,5 @@
 import "server-only";
+/* eslint-disable @typescript-eslint/no-unused-vars -- mock services keep the real call signature (token) */
 import type { ReferralSummary } from "@/lib/types/referral.types";
 import { daysAgo, userStore } from "./mock-store";
 

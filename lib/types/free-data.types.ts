@@ -9,6 +9,19 @@ export type DataDelivery = {
   status: "delivered" | "scheduled" | "failed";
   deliveredAt: string | null;
   scheduledFor: string;
+  /** Admin record of how it was sent. */
+  method?: "VTU app" | "Network app / USSD" | "Other";
+  transactionId?: string;
+};
+
+/** Admin view of one student's data line. */
+export type DataLine = {
+  userId: number;
+  name: string;
+  network: DataNetwork;
+  number: string;
+  deliveries: DataDelivery[];
+  pendingRequest: DataLineChangeRequest | null;
 };
 
 export type DataLineChangeRequest = {

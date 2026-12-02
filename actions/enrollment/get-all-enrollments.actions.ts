@@ -1,5 +1,7 @@
 "use server";
 
+import { adminReadToken } from "@/lib/auth/admin-token";
+
 import { requireAdmin } from "@/lib/auth/guards";
 import { cookies } from "next/headers";
 
@@ -61,7 +63,7 @@ export async function getAllEnrollments(
       };
     }
 
-    const result = await fetchPaginatedEnrollments(token, params);
+    const result = await fetchPaginatedEnrollments(adminReadToken(token), params);
 
     return {
       success: true,

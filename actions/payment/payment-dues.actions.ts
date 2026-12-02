@@ -1,5 +1,7 @@
 "use server";
 
+import { adminReadToken } from "@/lib/auth/admin-token";
+
 /**
  * Payment Dues Server Actions
  * Secure server-side operations for payment installments
@@ -193,7 +195,7 @@ export async function getAdminPaymentDues() {
       return { success: false, message: "Forbidden", data: [] };
     }
 
-    const paymentDues = await fetchAllPaymentDues(token);
+    const paymentDues = await fetchAllPaymentDues(adminReadToken(token));
 
     return {
       success: true,
@@ -274,7 +276,7 @@ export async function getEnrollmentPaymentDues(enrollmentDocumentId: string) {
 
     const paymentDues = await fetchPaymentDuesByEnrollment(
       enrollmentDocumentId,
-      token
+      (isAdmin(guard.user) ? adminReadToken(guard.token) : guard.token)
     );
 
     return {

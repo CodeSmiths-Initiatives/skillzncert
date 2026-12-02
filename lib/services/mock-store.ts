@@ -14,6 +14,22 @@ export function userStore<T>(name: string, userId: number, seed: () => T): T {
   return store.get(userId) as T;
 }
 
+/** Every user's entry in a store (admin views across students). */
+export function allEntries<T>(name: string): [number, T][] {
+  return [...(stores.get(name)?.entries() ?? [])] as [number, T][];
+}
+
+/** A single shared value (not per user), e.g. the announcement list or the hybrid plan. */
+export function sharedStore<T>(name: string, seed: () => T): T {
+  return userStore(`shared:${name}`, 0, seed);
+}
+
+export function setSharedStore<T>(name: string, value: T): void {
+  let store = stores.get(`shared:${name}`);
+  if (!store) stores.set(`shared:${name}`, (store = new Map()));
+  store.set(0, value);
+}
+
 export function mockId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }

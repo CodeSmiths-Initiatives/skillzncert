@@ -16,4 +16,7 @@ export type SupportTicket = {
   createdAt: string;
   updatedAt: string;
   messages: TicketMessage[];
+  /** Shown to admins (from the student's account when the ticket was opened). */
+  studentName?: string;
+  studentEmail?: string;
 };

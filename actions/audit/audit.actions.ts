@@ -1,5 +1,7 @@
 "use server";
 
+import { adminReadToken } from "@/lib/auth/admin-token";
+
 /**
  * Audit Log Actions
  * Server actions for audit trail management
@@ -99,7 +101,7 @@ export async function getAuditLogsAction(query: AuditLogQuery = {}) {
   }
 
   try {
-    const result = await getAuditLogs(query, token);
+    const result = await getAuditLogs(query, adminReadToken(token));
 
     return {
       success: true,
@@ -137,7 +139,8 @@ export async function getRecentActivityAction(limit: number = 10, isAdmin: boole
   try {
     // Role comes from the verified user on the server; the isAdmin argument from the
     // browser can only narrow the feed, never widen it.
-    const activities = await getRecentActivity(limit, token, isAdmin && isAdminUser(user));
+    const asAdmin = isAdmin && isAdminUser(user);
+    const activities = await getRecentActivity(limit, asAdmin ? adminReadToken(token) : token, asAdmin);
 
     return {
       success: true,

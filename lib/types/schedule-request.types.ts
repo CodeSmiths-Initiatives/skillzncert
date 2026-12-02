@@ -10,7 +10,12 @@ export type BatchChangeRequest = {
   reason: string;
   status: RequestStatus;
   createdAt: string;
+  studentName?: string;
 };
+
+export type DayMode = "online" | "physical";
+/** Admin plan for hybrid classes: per time batch, which weekdays are in person. */
+export type HybridPlan = Record<BatchType, Partial<Record<WeekDay, DayMode>>>;
 
 export type HybridDaysPreference = {
   inPersonDays: WeekDay[];

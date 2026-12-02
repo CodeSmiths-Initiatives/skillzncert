@@ -10,6 +10,8 @@
 
 "use server";
 
+import { adminReadToken } from "@/lib/auth/admin-token";
+
 import { requireAdmin } from "@/lib/auth/guards";
 import { cookies } from "next/headers";
 import {
@@ -68,7 +70,7 @@ export async function getBatchStatisticsAction(): Promise<BatchStatisticsResult>
       };
     }
 
-    const statistics = await getBatchStatistics(token);
+    const statistics = await getBatchStatistics(adminReadToken(token));
 
     return {
       success: true,
@@ -105,7 +107,7 @@ export async function getCurrentBatchInfoAction(): Promise<CurrentBatchInfoResul
       };
     }
 
-    const paidCount = await getPaidEnrollmentsCount(token);
+    const paidCount = await getPaidEnrollmentsCount(adminReadToken(token));
     const batchInfo = calculateNextBatch(paidCount);
 
     return {
@@ -170,7 +172,7 @@ export async function getPaidEnrollmentsCountAction(
       };
     }
 
-    const count = await getPaidEnrollmentsCount(token, useCache);
+    const count = await getPaidEnrollmentsCount(adminReadToken(token), useCache);
 
     return {
       success: true,

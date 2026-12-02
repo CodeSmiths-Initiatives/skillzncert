@@ -1,12 +1,11 @@
-import { notFound } from "next/navigation";
+import { AdminAnnouncements } from "@/features/admin/announcements/AdminAnnouncements";
 import { Announcements } from "@/features/student/announcements/Announcements";
 import { requireDashboardUser } from "@/lib/auth/dashboard-user";
 import { requireNewFeatures } from "@/lib/config/features";
 
-/** Flag-only (mock data, see BACKEND_TODO.md). The admin version is Module 7. */
+/** Flag only (mock data shared by the admin and student sides; see BACKEND_TODO.md). */
 export default async function Page() {
   requireNewFeatures();
   const { admin } = await requireDashboardUser();
-  if (admin) notFound();
-  return <Announcements />;
+  return admin ? <AdminAnnouncements /> : <Announcements />;
 }
