@@ -1,6 +1,7 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { AUTH_COOKIE_MAX_AGE, AUTH_COOKIE_OPTIONS } from "@/lib/auth/cookie-options";
 import { getVerifiedUser } from "@/lib/auth/verified-user";
 import { PASSWORD_REGEX, MESSAGES } from "@/lib/auth/validation";
 
@@ -39,7 +40,7 @@ export async function changePasswordAction(input: {
     }
     // Strapi returns a fresh JWT; keep the session valid
     if (json?.jwt) {
-      (await cookies()).set({ name: "auth_token", value: json.jwt, httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 7 });
+      (await cookies()).set({ name: "auth_token", value: json.jwt, ...AUTH_COOKIE_OPTIONS, maxAge: AUTH_COOKIE_MAX_AGE });
     }
     return { ok: true };
   } catch (error) {
