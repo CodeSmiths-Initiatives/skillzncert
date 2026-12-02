@@ -1,12 +1,13 @@
 "use server";
 
 import { requestPasswordReset } from "@/lib/services/auth.service";
+import { friendlyAuthError } from "@/lib/auth/auth-errors";
 
 export async function forgotPasswordAction(email: string) {
   if (!email) {
     return {
       success: false,
-      message: "Email is required",
+      message: "Enter your email address.",
     };
   }
 
@@ -15,10 +16,11 @@ export async function forgotPasswordAction(email: string) {
 
     // Always return success to prevent enumeration
     return { success: true };
-  } catch (error: any) {
+  } catch (error) {
+    console.error("[forgotPasswordAction]", error);
     return {
       success: false,
-      message: error.message || "Something went wrong",
+      message: friendlyAuthError("forgot", error),
     };
   }
 }

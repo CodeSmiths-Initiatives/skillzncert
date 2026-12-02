@@ -2,13 +2,13 @@ import Image from "next/image";
 import { Check, Lock } from "lucide-react";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { LightScope } from "@/components/theme/LightScope";
-import { NEW_FEATURES_ENABLED } from "@/lib/config/features";
+import { site } from "@/lib/config/site";
 
 const perks = [
 	"CCNA & CyberOps certifications",
 	"Flexible payment plans",
 	"Exam vouchers valid for 15 months",
-	...(NEW_FEATURES_ENABLED ? ["Free data for 12 months"] : []),
+	"5GB free data monthly for 12 months",
 ];
 
 /** Split-screen auth layout from the student portal design (s-auth). Always light. */
@@ -32,6 +32,15 @@ export default function AuthGroupLayout({ children }: { children: React.ReactNod
 				<div className="relative m-auto w-full max-w-[460px] overflow-hidden rounded-3xl border border-line bg-surface px-6 pb-6 pt-8 shadow-pop sm:px-[34px]">
 					<div aria-hidden className="brand-stripe absolute inset-x-0 top-0 h-1" />
 					{children}
+				</div>
+
+				{/* TODO: link Terms of use / Privacy policy once those pages exist */}
+				<div className="relative flex flex-wrap justify-center gap-x-[18px] gap-y-1.5 text-[12.5px] text-ink-3">
+					<span>Terms of use</span>
+					<span>Privacy policy</span>
+					<a href={`mailto:${site.email}`} className="hover:text-ink-2 hover:underline">
+						{site.email}
+					</a>
 				</div>
 			</div>
 

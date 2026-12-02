@@ -1,6 +1,7 @@
 "use server";
 
 import { signupUser } from "@/lib/services/auth.service";
+import { friendlyAuthError } from "@/lib/auth/auth-errors";
 
 export async function signupAction(data: {
   username: string;
@@ -11,14 +12,14 @@ export async function signupAction(data: {
   if (!data.agree) {
     return {
       success: false,
-      message: "You must accept the terms and conditions",
+      message: "Please accept the Terms of Service to continue.",
     };
   }
 
   if (!data.username || !data.email || !data.password) {
     return {
       success: false,
-      message: "All fields are required",
+      message: "Please fill in your username, email and password.",
     };
   }
 
@@ -30,10 +31,11 @@ export async function signupAction(data: {
     });
 
     return { success: true };
-  } catch (error: any) {
+  } catch (error) {
+    console.error("[signupAction]", error);
     return {
       success: false,
-      message: error.message || "Signup failed",
+      message: friendlyAuthError("signup", error),
     };
   }
 }

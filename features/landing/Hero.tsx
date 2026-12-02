@@ -19,7 +19,7 @@ import { LANDING_VIDEO, optimisedSrc } from "./media";
 const facts = [
   { icon: CalendarDays, text: <>12 months</> },
   { icon: Laptop, text: <>Online or in person</> },
-  { icon: Wifi, text: <>5GB data monthly</> },
+  { icon: Wifi, text: <>5GB free data monthly for 12 months</> },
   { icon: Check, text: <><b>58% off</b> exam vouchers</> },
 ];
 
@@ -114,7 +114,7 @@ export function Hero() {
               <Wifi size={20} />
             </span>
             <div>
-              <b>Monthly 5GB data</b>
+              <b>5GB free data monthly for 12 months</b>
               <span>MTN · GLO · Airtel · 9Mobile</span>
             </div>
           </div>

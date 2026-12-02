@@ -89,7 +89,7 @@ export function Benefits() {
             <div className={cx("stat")}>
               5GB<small>/ month</small>
             </div>
-            <b>Free data for online learners</b>
+            <b>5GB free data monthly for 12 months</b>
             <div className={cx("chips")}>
               <i>MTN</i>
               <i>GLO</i>

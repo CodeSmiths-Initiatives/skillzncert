@@ -2,7 +2,7 @@ import { getAuthUser } from "@/lib/auth/get-auth-user";
 import Payment from "@/features/auth/Payment";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { parsePlanIntent } from "@/lib/plan-intent";
+import { parsePlanIntent, withPlanIntent } from "@/lib/plan-intent";
 
 export default async function page({
   searchParams,
@@ -10,13 +10,14 @@ export default async function page({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { user } = await getAuthUser();
+  // Plan picked on the landing page (?plan=&category=)
+  const intent = parsePlanIntent(await searchParams);
 
   if (!user) {
-    redirect("/login");
+    redirect(`/login?next=${encodeURIComponent(withPlanIntent("/payment", intent))}`);
   }
 
-  // Plan picked on the landing page (?plan=&category=)
-  const { plan, category } = parsePlanIntent(await searchParams);
+  const { plan, category } = intent;
 
   return (
     <Suspense fallback={<div>Loading...</div>}>

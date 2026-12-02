@@ -1,6 +1,7 @@
 "use server";
 
 import { resetPassword } from "@/lib/services/auth.service";
+import { friendlyAuthError } from "@/lib/auth/auth-errors";
 
 export async function resetPasswordAction(data: {
   code: string;
@@ -14,24 +15,25 @@ export async function resetPasswordAction(data: {
   ) {
     return {
       success: false,
-      message: "All fields are required",
+      message: "Enter the reset code and your new password.",
     };
   }
 
   if (data.password !== data.passwordConfirmation) {
     return {
       success: false,
-      message: "Passwords do not match",
+      message: "The two passwords don't match.",
     };
   }
 
   try {
     await resetPassword(data);
     return { success: true };
-  } catch (error: any) {
+  } catch (error) {
+    console.error("[resetPasswordAction]", error);
     return {
       success: false,
-      message: error.message || "Reset password failed",
+      message: friendlyAuthError("reset", error),
     };
   }
 }

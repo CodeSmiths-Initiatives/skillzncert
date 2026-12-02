@@ -3,8 +3,9 @@
 import { cookies } from "next/headers";
 
 export async function logoutAction() {
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
 
-  (await cookieStore).delete("auth_token");
-  (await cookieStore).delete("user");
+  // Both cookies set by loginAction
+  cookieStore.delete("auth_token");
+  cookieStore.delete("auth_user");
 }

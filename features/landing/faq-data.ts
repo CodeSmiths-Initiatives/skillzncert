@@ -45,7 +45,7 @@ export function getLandingFaqs(event: LandingEvent | null): FaqItem[] {
     { q: "Is there a fee?", a: feeAnswer(event) },
     {
       q: "What will I gain?",
-      a: "Cisco's official curriculum with hands-on labs, a certificate for each module, a 58% exam voucher discount, monthly 5GB data for online learners, a free starter package, practice hardware and software, and readiness for more than 50 job roles.",
+      a: "Cisco's official curriculum with hands-on labs, a certificate for each module, a 58% exam voucher discount, 5GB free data monthly for 12 months for online learners, a free starter package, practice hardware and software, and readiness for more than 50 job roles.",
     },
     { q: "How long is the program?", a: "The certification track runs for 12 months across four modules." },
     {

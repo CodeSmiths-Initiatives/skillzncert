@@ -35,6 +35,7 @@ export function DashboardShell({ role, username, showThemeToggle, theme, childre
     startLogout(async () => {
       await logoutAction();
       router.push("/login");
+      router.refresh();
     });
 
   const isAdmin = role === "admin";

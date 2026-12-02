@@ -78,7 +78,7 @@ export function Problem() {
         </div>
         <div className={cx("bridge")} data-reveal>
           <p>
-            {"Skillz'n'Cert closes the gap with hands-on labs, recognised certifications and free monthly data."}
+            {"Skillz'n'Cert closes the gap with hands-on labs, recognised certifications and 5GB free data monthly for 12 months."}
           </p>
           <a className={cx("btn", "primary")} href="#courses">
             See the courses <ArrowRight size={18} />

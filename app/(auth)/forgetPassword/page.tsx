@@ -1,10 +1,8 @@
+import type { Metadata } from "next";
 import ForgetPassword from "@/features/auth/ForgetPassword";
-import React from "react";
 
-export default function page() {
-	return (
-		<div>
-			<ForgetPassword />
-		</div>
-	);
+export const metadata: Metadata = { title: "Reset password" };
+
+export default function ForgetPasswordPage() {
+	return <ForgetPassword />;
 }

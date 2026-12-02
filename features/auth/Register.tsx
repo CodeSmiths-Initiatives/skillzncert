@@ -1,24 +1,41 @@
 "use client";
 
+import { useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Lock, Mail, ShieldCheck, User } from "lucide-react";
 import { signupAction } from "@/actions/auth/signup.actions";
-import { FormField } from "@/components/form/FormField";
-import { PasswordInput } from "@/components/form/PasswordInput";
+import { AuthField } from "@/components/form/AuthField";
+import { FormAlert } from "@/components/form/FormAlert";
+import { PasswordRules } from "@/components/form/PasswordRules";
 import { useToast } from "@/components/toast/ToastContext";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import Image from "next/image";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { parsePlanIntent, withPlanIntent } from "@/lib/plan-intent";
-import { useState, useTransition } from "react";
+import { authHref } from "@/lib/auth/auth-links";
+import {
+	MESSAGES,
+	PASSWORD_REGEX,
+	USERNAME_REGEX,
+	hasErrors,
+	validateEmail,
+	type FieldErrors,
+} from "@/lib/auth/validation";
+import type { PlanIntent } from "@/lib/plan-intent";
+import { cn } from "@/lib/utils";
+import { AuthHeading, AuthTabs } from "./AuthHeading";
 
-export default function Register() {
+type Field = "username" | "email" | "password" | "confirmPassword" | "agree";
+
+type Props = {
+	/** Plan picked on the landing page, carried on to the plan step. */
+	planIntent: PlanIntent;
+	/** Validated internal path to return to after login (from ?next=). */
+	next: string | null;
+};
+
+export default function Register({ planIntent, next }: Props) {
 	const router = useRouter();
-	// Plan picked on the landing page (?plan=&category=), carried on to the plan step
-	const planIntent = parsePlanIntent(useSearchParams());
 	const { showToast } = useToast();
-
 	const [isPending, startTransition] = useTransition();
 
 	const [form, setForm] = useState({
@@ -28,157 +45,131 @@ export default function Register() {
 		confirmPassword: "",
 		agree: false,
 	});
+	const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
+	const [formError, setFormError] = useState<string | null>(null);
 
-	const [errors, setErrors] = useState<Record<string, string>>({});
-	const [touched, setTouched] = useState<Record<string, boolean>>({});
-
-	const validate = () => {
-		const e: Record<string, string> = {};
-		const usernameRegex = /^(?!_)(?!.*__)[A-Za-z0-9_]{3,15}(?<!_)$/;
-		const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-		const passwordRegex =
-			/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&_]).{8,15}$/;
-
-		if (!usernameRegex.test(form.username))
-			e.username = "3–15 chars, letters/numbers/_ only";
-
-		if (!emailRegex.test(form.email)) e.email = "Enter a valid email address";
-
-		if (!passwordRegex.test(form.password))
-			e.password = "Upper, lower, number & special char required";
-
-		if (form.password !== form.confirmPassword)
-			e.confirmPassword = "Passwords do not match";
-
-		if (!form.agree) e.agree = "You must accept the terms";
-
-		setErrors(e);
-		return Object.keys(e).length === 0;
+	const errors: FieldErrors<Field> = {
+		username: USERNAME_REGEX.test(form.username) ? undefined : MESSAGES.username,
+		email: validateEmail(form.email),
+		password: PASSWORD_REGEX.test(form.password) ? undefined : MESSAGES.password,
+		confirmPassword:
+			form.confirmPassword && form.password === form.confirmPassword ? undefined : MESSAGES.confirm,
+		agree: form.agree ? undefined : MESSAGES.terms,
 	};
+	const show = (f: Field) => (touched[f] ? errors[f] : undefined);
+	const ok = (f: Field) => !!touched[f] && !errors[f];
 
 	const submit = (e: React.FormEvent) => {
 		e.preventDefault();
-
-		if (!validate()) {
-			showToast({
-				type: "error",
-				title: "Invalid form",
-				description: "Please fix the highlighted fields.",
-			});
-			return;
-		}
+		setTouched({ username: true, email: true, password: true, confirmPassword: true, agree: true });
+		setFormError(null);
+		if (hasErrors(errors)) return;
 
 		startTransition(async () => {
 			const result = await signupAction({
 				username: form.username,
-				email: form.email,
+				email: form.email.trim(),
 				password: form.password,
 				agree: form.agree,
 			});
 
 			if (!result.success) {
-				showToast({
-					type: "error",
-					title: "Signup failed",
-					description: result.message,
-				});
+				setFormError(result.message ?? "We couldn't create your account. Please try again.");
 				return;
 			}
 
-			showToast({
-				type: "success",
-				title: "Account created",
-				description: "You can now log in.",
-			});
-
-			router.push(withPlanIntent("/login", planIntent));
+			showToast({ type: "success", title: "Account created", description: "Log in to continue your application." });
+			router.push(authHref("/login", { planIntent, next }));
 		});
 	};
 
-	const bind = (name: string) => ({
-		value: (form as any)[name],
-		onChange: (e: any) => setForm({ ...form, [name]: e.target?.value ?? e }),
-		onBlur: () => setTouched({ ...touched, [name]: true }),
+	const bind = (name: Exclude<Field, "agree">) => ({
+		value: form[name],
+		onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+			setForm((f) => ({ ...f, [name]: e.target.value }));
+			setFormError(null);
+		},
+		onBlur: () => setTouched((t) => ({ ...t, [name]: true })),
 	});
 
 	return (
 		<>
-			<div className="text-center mb-6">
-				<Image
-					src="/static/images/logo1.svg"
-					alt="Logo"
-					width={50}
-					height={20}
-					className="mx-auto mb-2"
-					unoptimized
+			<AuthTabs
+				active="register"
+				registerHref={authHref("/register", { planIntent, next })}
+				loginHref={authHref("/login", { planIntent, next })}
+			/>
+			<AuthHeading
+				title="Create your account"
+				lead="Start your journey to becoming a certified network & cybersecurity professional."
+			/>
+
+			<form noValidate onSubmit={submit} className="flex flex-col gap-[15px]">
+				{formError && <FormAlert>{formError}</FormAlert>}
+
+				<AuthField label="Username" icon={User} autoComplete="username" autoCapitalize="none" spellCheck={false} error={show("username")} valid={ok("username")} {...bind("username")} />
+				<AuthField label="Email address" icon={Mail} type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} error={show("email")} valid={ok("email")} {...bind("email")} />
+				<AuthField
+					label="Create password"
+					icon={Lock}
+					type="password"
+					autoComplete="new-password"
+					revealable
+					error={show("password")}
+					valid={ok("password")}
+					{...bind("password")}
+				>
+					<PasswordRules password={form.password} />
+				</AuthField>
+				<AuthField
+					label="Confirm password"
+					icon={ShieldCheck}
+					type="password"
+					autoComplete="new-password"
+					revealable
+					error={show("confirmPassword")}
+					valid={ok("confirmPassword")}
+					{...bind("confirmPassword")}
 				/>
-				<h1 className="text-3xl font-bold text-black">Welcome</h1>
-				<p className="text-xs font-semibold text-gray-600">
-					Empowering Students in Network & Cybersecurity
-				</p>
-			</div>
 
-			<form onSubmit={submit} className="space-y-4">
-				<FormField
-					label="Username"
-					error={touched.username ? errors.username : undefined}
-				>
-					<Input {...bind("username")} />
-				</FormField>
-
-				<FormField
-					label="Email"
-					error={touched.email ? errors.email : undefined}
-				>
-					<Input type="email" {...bind("email")} />
-				</FormField>
-
-				<FormField
-					label="Password"
-					error={touched.password ? errors.password : undefined}
-				>
-					<PasswordInput
-						{...bind("password")}
-						placeholder="Enter your password"
-					/>
-				</FormField>
-
-				<FormField
-					label="Confirm Password"
-					error={touched.confirmPassword ? errors.confirmPassword : undefined}
-				>
-					<PasswordInput
-						{...bind("confirmPassword")}
-						placeholder="Confirm your password"
-					/>
-				</FormField>
-
-				<div className="flex items-center gap-2">
-					<Checkbox
-						checked={form.agree}
-						onCheckedChange={(v) => setForm({ ...form, agree: !!v })}
-					/>
-					<span className="text-sm">
-						I agree to the{" "}
-						<a href="#" className="text-teal-500 font-medium">
-							Terms of Service
-						</a>
-					</span>
+				<div className="flex flex-col gap-[7px]">
+					<label
+						className={cn(
+							"flex cursor-pointer items-start gap-2.5 rounded-xl border bg-surface-2 px-3.5 py-3 text-[13px] leading-[1.45] text-ink-2",
+							show("agree") ? "border-accent-red bg-[#fff7f7]" : "border-line"
+						)}
+					>
+						<Checkbox
+							className="mt-px"
+							checked={form.agree}
+							aria-invalid={show("agree") ? true : undefined}
+							onCheckedChange={(v) => {
+								setForm((f) => ({ ...f, agree: v === true }));
+								setTouched((t) => ({ ...t, agree: true }));
+							}}
+						/>
+						<span>
+							{"I agree to Skillz'n'Cert's Terms of Service and Privacy Policy"}
+							{/* TODO: link to the Terms and Privacy pages once they exist */}
+						</span>
+					</label>
+					{show("agree") && <span className="text-xs font-medium text-accent-red">{show("agree")}</span>}
 				</div>
 
-				{errors.agree && (
-					<p className="text-xs text-red-600">⚠ {errors.agree}</p>
-				)}
-
-				<Button disabled={isPending} className="w-full">
-					{isPending ? "Creating account..." : "Sign up"}
+				<Button type="submit" size="lg" className="w-full" loading={isPending}>
+					{isPending ? "Creating account…" : "Create account"}
+					{!isPending && <ArrowRight strokeWidth={2.5} />}
 				</Button>
+				<p className="-mt-0.5 flex items-center justify-center gap-1.5 text-xs text-ink-3">
+					<Lock aria-hidden className="size-3" strokeWidth={2.5} />
+					Your details are encrypted and never shared.
+				</p>
 			</form>
 
-			<p className="text-center text-sm mt-4">
+			<p className="mt-4 text-center text-[13.5px] text-ink-2">
 				Already have an account?{" "}
-				<Link href={withPlanIntent("/login", planIntent)} className="text-teal-500 font-medium">
-					Login here
+				<Link href={authHref("/login", { planIntent, next })} className="font-semibold text-brand hover:underline">
+					Log in
 				</Link>
 			</p>
 		</>

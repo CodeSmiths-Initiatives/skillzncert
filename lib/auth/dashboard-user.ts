@@ -5,6 +5,6 @@ import { isAdmin } from "./roles";
 /** For dashboard pages: the signed-in user and whether they are an admin. Redirects to /login otherwise. */
 export async function requireDashboardUser(): Promise<{ user: AuthUser; admin: boolean }> {
   const { user } = await getAuthUser();
-  if (!user) redirect("/login");
+  if (!user) redirect("/login?next=%2Fdashboard");
   return { user, admin: isAdmin(user) };
 }

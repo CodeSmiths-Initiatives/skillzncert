@@ -16,7 +16,7 @@ const PUBLIC_ROUTES = [
 // }
 
 export function proxy(req: NextRequest) {
-  const { pathname } = req.nextUrl;
+  const { pathname, search } = req.nextUrl;
 
   const authToken = req.cookies.get("auth_token")?.value;
   const isPublic = PUBLIC_ROUTES.some((route) =>
@@ -46,7 +46,8 @@ export function proxy(req: NextRequest) {
    */
   if (!authToken && !isPublic) {
     const loginUrl = new URL("/login", req.url);
-    loginUrl.searchParams.set("redirect", pathname);
+    // Come back here after logging in (validated by safeNextPath on the login page)
+    loginUrl.searchParams.set("next", pathname + search);
     return NextResponse.redirect(loginUrl);
   }
 

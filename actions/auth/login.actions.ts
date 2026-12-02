@@ -2,6 +2,7 @@
 
 import { cookies } from "next/headers";
 import { loginWithEmail } from "@/lib/services/auth.service";
+import { friendlyAuthError } from "@/lib/auth/auth-errors";
 
 export async function loginAction(data: {
   email: string;
@@ -10,7 +11,7 @@ export async function loginAction(data: {
   if (!data.email || !data.password) {
     return {
       success: false,
-      message: "Email and password are required",
+      message: "Enter your email address and password.",
     };
   }
 
@@ -51,10 +52,11 @@ export async function loginAction(data: {
     });
 
     return { success: true, user };
-  } catch (error: any) {
+  } catch (error) {
+    console.error("[loginAction]", error);
     return {
       success: false,
-      message: error.message || "Login failed",
+      message: friendlyAuthError("login", error),
     };
   }
 }
