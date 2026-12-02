@@ -157,12 +157,13 @@ function Outcome({ result, cancelledHint, onRetry }: { result: VerifyResult; can
       const r = result.receipt;
       const rows: [string, string][] = [
         ["Plan", `${r.planName} · ${r.categoryLabel}`],
+        ...(r.instalmentNumber ? ([["Instalment", `${r.instalmentNumber} of ${r.totalInstalments}`]] as [string, string][]) : []),
         ["Amount paid", `${formatNairaFromKobo(r.amountKobo)} (incl. processing fee)`],
         ["Paid on", formatDateTime(r.paidAt)],
         ["Reference", r.reference],
         ...(r.batchName ? ([["Batch", r.batchName]] as [string, string][]) : []),
         ...(r.nextPaymentDate
-          ? ([["Next payment", `${new Date(r.nextPaymentDate).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} · instalment 2 of ${r.totalInstalments}`]] as [string, string][])
+          ? ([["Next payment", `${new Date(r.nextPaymentDate).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} · instalment ${(r.instalmentNumber ?? 1) + 1} of ${r.totalInstalments}`]] as [string, string][])
           : []),
         ...(r.customerCode ? ([["Paystack customer", r.customerCode]] as [string, string][]) : []),
       ];
@@ -170,12 +171,14 @@ function Outcome({ result, cancelledHint, onRetry }: { result: VerifyResult; can
         <Shell
           tone="ok"
           icon={<CheckCircle2 className="size-11" />}
-          title="Payment successful"
+          title={r.instalmentNumber ? `Instalment ${r.instalmentNumber} of ${r.totalInstalments} paid` : "Payment successful"}
           reference={r.reference}
           actions={
             <>
               <Button asChild size="lg" className="w-full">
-                <Link href="/dashboard">Go to my dashboard</Link>
+                <Link href={r.instalmentNumber ? "/dashboard/payments" : "/dashboard"}>
+                  {r.instalmentNumber ? "Back to my payments" : "Go to my dashboard"}
+                </Link>
               </Button>
               <Button variant="outline" className="w-full" onClick={() => window.print()}>
                 <Printer /> Print receipt
@@ -184,7 +187,8 @@ function Outcome({ result, cancelledHint, onRetry }: { result: VerifyResult; can
           }
         >
           <p>
-            Welcome aboard! Your enrolment is confirmed. Paystack has emailed a receipt to <b className="text-ink">{r.email}</b>.
+            {r.instalmentNumber ? "Thank you! Your instalment has been recorded." : "Welcome aboard! Your enrolment is confirmed."}{" "}
+            Paystack has emailed a receipt to <b className="text-ink">{r.email}</b>.
           </p>
           <dl className="mt-4 rounded-[14px] border border-line bg-surface-2 px-[18px] py-1.5 text-left">
             {rows.map(([k, v]) => (
@@ -267,6 +271,29 @@ function Outcome({ result, cancelledHint, onRetry }: { result: VerifyResult; can
           <p>
             Your payment went through, but the amount doesn&apos;t match the plan, so we haven&apos;t confirmed your enrolment
             yet. Please contact support with your reference and we&apos;ll sort it out.
+          </p>
+          <RefBox reference={result.reference} />
+        </Shell>
+      );
+
+    case "duplicate":
+      return (
+        <Shell
+          tone="warn"
+          icon={<AlertTriangle className="size-11" />}
+          title="This instalment was already paid"
+          reference={result.reference}
+          actions={
+            <Button asChild size="lg" className="w-full">
+              <a href={supportUrl(result.reference)} target="_blank" rel="noopener noreferrer">
+                Contact support for a refund
+              </a>
+            </Button>
+          }
+        >
+          <p>
+            We received this payment, but the instalment had already been paid. We&apos;ve recorded it and flagged it for
+            a refund. Please contact support with your reference.
           </p>
           <RefBox reference={result.reference} />
         </Shell>

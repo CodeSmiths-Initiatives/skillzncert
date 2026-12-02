@@ -1,5 +1,6 @@
 "use server";
 
+import { requireAdmin } from "@/lib/auth/guards";
 import { cookies } from "next/headers";
 
 import {
@@ -43,6 +44,10 @@ export async function getAllEnrollments(
   params: FetchEnrollmentsParams = {},
 ): Promise<GetAllEnrollmentsResult> {
   try {
+    const guard = await requireAdmin();
+    if (!guard.ok) {
+      return { success: false, message: guard.message, data: [], pagination: emptyPagination, counts: emptyCounts };
+    }
     const cookieStore = await cookies();
     const token = cookieStore.get("auth_token")?.value;
 

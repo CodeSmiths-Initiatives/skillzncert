@@ -1,0 +1,138 @@
+"use server";
+
+/**
+ * Server actions for the flag-only student features (mock services).
+ * Every action: flag must be on, the student comes from the verified session on the server
+ * (never an id from the browser), input is validated, errors are readable.
+ */
+import { requireUser } from "@/lib/auth/guards";
+import { normalisePhone, PHONE_ERROR } from "@/lib/application/phone";
+import { NEW_FEATURES_ENABLED } from "@/lib/config/features";
+import { fetchAnnouncements, markAnnouncementRead } from "@/lib/services/announcement.service";
+import { createDataLineRequest, fetchDataDeliveries, fetchDataLineRequests } from "@/lib/services/free-data.service";
+import { fetchReferralSummary } from "@/lib/services/referral.service";
+import {
+  createBatchChangeRequest,
+  fetchBatchChangeRequests,
+  fetchHybridDays,
+  saveHybridDays,
+} from "@/lib/services/schedule-request.service";
+import { createTicket, fetchTickets, replyToTicket } from "@/lib/services/support-ticket.service";
+import { getEnrollmentData } from "@/lib/services/enrollment.service";
+import type { Announcement } from "@/lib/types/announcement.types";
+import type { DataDelivery, DataLineChangeRequest, DataNetwork } from "@/lib/types/free-data.types";
+import type { ReferralSummary } from "@/lib/types/referral.types";
+import type { BatchChangeRequest, HybridDaysPreference } from "@/lib/types/schedule-request.types";
+import type { BatchType } from "@/lib/types/schedule.types";
+import type { SupportTicket, TicketCategory } from "@/lib/types/support.types";
+import type { WeekDay } from "@/lib/types/application.types";
+
+type Result<T> = { ok: true; data: T } | { ok: false; message: string };
+
+const OFF = "This feature isn't available yet.";
+const FAILED = "Something went wrong. Please try again.";
+
+async function session() {
+  if (!NEW_FEATURES_ENABLED) return { ok: false as const, message: OFF };
+  return requireUser();
+}
+
+async function run<T>(fn: (s: { userId: number; token: string; username: string }) => Promise<T>): Promise<Result<T>> {
+  const s = await session();
+  if (!s.ok) return s;
+  try {
+    return { ok: true, data: await fn({ userId: s.user.id, token: s.token, username: s.user.username }) };
+  } catch (error) {
+    console.error("[student action]", error);
+    return { ok: false, message: FAILED };
+  }
+}
+
+const TIME_BATCHES: BatchType[] = ["morning", "noon", "evening"];
+const DAYS: WeekDay[] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const NETWORKS: DataNetwork[] = ["Mtn", "Glo", "Airtel", "mobile9"];
+const CATEGORIES: TicketCategory[] = ["payment", "class", "account", "data", "other"];
+
+/* Announcements */
+export async function getAnnouncementsAction(): Promise<Result<Announcement[]>> {
+  return run(({ token, userId }) => fetchAnnouncements(token, userId));
+}
+export async function markAnnouncementReadAction(id: unknown): Promise<Result<null>> {
+  if (typeof id !== "string") return { ok: false, message: FAILED };
+  return run(async ({ token, userId }) => (await markAnnouncementRead(token, userId, id), null));
+}
+
+/* Batch change + hybrid days */
+export async function getScheduleRequestsAction(): Promise<Result<{ requests: BatchChangeRequest[]; hybrid: HybridDaysPreference }>> {
+  return run(async ({ token, userId }) => ({
+    requests: await fetchBatchChangeRequests(token, userId),
+    hybrid: await fetchHybridDays(token, userId),
+  }));
+}
+export async function requestBatchChangeAction(input: { from: unknown; to: unknown; reason: unknown }): Promise<Result<BatchChangeRequest>> {
+  const to = input.to as BatchType;
+  const from = (TIME_BATCHES as unknown[]).includes(input.from) ? (input.from as BatchType) : null;
+  const reason = typeof input.reason === "string" ? input.reason.trim() : "";
+  if (!TIME_BATCHES.includes(to)) return { ok: false, message: "Choose the batch you'd like to move to." };
+  if (from === to) return { ok: false, message: "You're already in that batch." };
+  if (reason.length < 10) return { ok: false, message: "Tell us briefly why you'd like to change (at least 10 characters)." };
+  if (reason.length > 500) return { ok: false, message: "Please keep your reason under 500 characters." };
+  return run(({ token, userId }) => createBatchChangeRequest(token, userId, { fromTimeBatch: from, toTimeBatch: to, reason }));
+}
+export async function saveHybridDaysAction(days: unknown): Promise<Result<HybridDaysPreference>> {
+  if (!Array.isArray(days) || days.some((d) => !DAYS.includes(d))) return { ok: false, message: "Choose your in-person days." };
+  if (days.length === 0) return { ok: false, message: "Pick at least one in-person day." };
+  return run(({ token, userId }) => saveHybridDays(token, userId, days as WeekDay[]));
+}
+
+/* Free data */
+export async function getFreeDataAction(): Promise<Result<{ deliveries: DataDelivery[]; requests: DataLineChangeRequest[]; network: string; number: string }>> {
+  return run(async ({ token, userId }) => {
+    const enrollment = await getEnrollmentData(userId, token);
+    if (!enrollment || !enrollment.isPaymentDone) return { deliveries: [], requests: [], network: "", number: "" };
+    const network = (NETWORKS.includes(enrollment.preferredNetwork as DataNetwork) ? enrollment.preferredNetwork : "Mtn") as DataNetwork;
+    return {
+      deliveries: await fetchDataDeliveries(token, userId, { network, number: enrollment.numberForData, startDate: enrollment.createdAt }),
+      requests: await fetchDataLineRequests(token, userId),
+      network,
+      number: enrollment.numberForData,
+    };
+  });
+}
+export async function requestDataLineChangeAction(input: { network: unknown; number: unknown }): Promise<Result<DataLineChangeRequest>> {
+  if (!NETWORKS.includes(input.network as DataNetwork)) return { ok: false, message: "Choose a network." };
+  const number = typeof input.number === "string" ? normalisePhone(input.number) : null;
+  if (!number) return { ok: false, message: PHONE_ERROR };
+  return run(({ token, userId }) => createDataLineRequest(token, userId, { network: input.network as DataNetwork, number }));
+}
+
+/* Referrals */
+export async function getReferralsAction(): Promise<Result<ReferralSummary>> {
+  return run(({ token, userId, username }) => fetchReferralSummary(token, userId, username));
+}
+
+/* Support */
+export async function getTicketsAction(): Promise<Result<SupportTicket[]>> {
+  return run(({ token, userId }) => fetchTickets(token, userId));
+}
+export async function createTicketAction(input: { subject: unknown; category: unknown; message: unknown }): Promise<Result<SupportTicket>> {
+  const subject = typeof input.subject === "string" ? input.subject.trim() : "";
+  const message = typeof input.message === "string" ? input.message.trim() : "";
+  if (subject.length < 3) return { ok: false, message: "Add a short subject." };
+  if (subject.length > 120) return { ok: false, message: "Please keep the subject under 120 characters." };
+  if (!CATEGORIES.includes(input.category as TicketCategory)) return { ok: false, message: "Choose a topic." };
+  if (message.length < 10) return { ok: false, message: "Describe the problem in a sentence or two (at least 10 characters)." };
+  if (message.length > 2000) return { ok: false, message: "Please keep your message under 2,000 characters." };
+  return run(({ token, userId }) => createTicket(token, userId, { subject, category: input.category as TicketCategory, message }));
+}
+export async function replyToTicketAction(input: { ticketId: unknown; message: unknown }): Promise<Result<SupportTicket>> {
+  const message = typeof input.message === "string" ? input.message.trim() : "";
+  if (typeof input.ticketId !== "string") return { ok: false, message: FAILED };
+  if (message.length < 2) return { ok: false, message: "Write a reply first." };
+  if (message.length > 2000) return { ok: false, message: "Please keep your message under 2,000 characters." };
+  return run(async ({ token, userId }) => {
+    const t = await replyToTicket(token, userId, input.ticketId as string, message);
+    if (!t) throw new Error("ticket not found");
+    return t;
+  });
+}

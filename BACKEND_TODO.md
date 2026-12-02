@@ -1,5 +1,7 @@
 # Backend TODO
 
+> **Never enable `NEXT_PUBLIC_ENABLE_NEW_FEATURES` in production until the mock services are replaced — mock data lives in server memory.**
+
 Features built frontend-first. Each one has typed mock data in `lib/services/` with the same
 function signatures the real Strapi calls will use, and is hidden behind
 `NEXT_PUBLIC_ENABLE_NEW_FEATURES` (see `lib/config/features.ts`). To go live: build the Strapi
@@ -91,9 +93,10 @@ Once the token is in use, switch these **off for the Authenticated role**:
 - `payment-due.create`, `payment-due.delete`
 - `payment.find` / `payment-due.find` for *all* records → restrict to the student's own
   (`userDocumentId` = their id) with a policy or custom controller.
-Note: the dashboard instalment payments (`PaymentsSection`, Module 6) still write with the
-student's token until they move to the same server verification — switch `payment.create`
-and `payment-due.update` off only after Module 6.
+Since Module 6, instalment payments also go through server verification
+(`startInstalmentCheckoutAction` / `verifyPlanPaymentAction`), so with the token in use you can
+also switch off `payment-due.update` for Authenticated. The token additionally needs
+`payment-due`: `find`, `findOne`, `update`.
 
 ### 4. Paystack webhook (later)
 A `charge.success` webhook (`app/api/paystack/webhook/route.ts`, signature = HMAC-SHA512 of
@@ -104,10 +107,49 @@ Paystack's receipt email, recovers the payment (verification is idempotent).
 
 ## Mock services
 
-Each entry lists: the service file, its types, the Strapi content type and fields it needs,
-and the permissions per role (Public / Authenticated / Admin).
+Each service lives in `lib/services/`, keeps data **in server memory** (`mock-store.ts`) and
+has the signature the real call will use (`token, userId, …`). The server actions in
+`actions/student/student.actions.ts` already check the flag and the verified student, so
+replacing a mock means changing only the service body.
 
-<!-- Filled in from Module 4 (new application fields) and Module 6 onward. Template:
+### Announcements
+- **Service:** `lib/services/announcement.service.ts` — `fetchAnnouncements(token, userId)`, `markAnnouncementRead(token, userId, id)`
+- **Types:** `lib/types/announcement.types.ts` — `Announcement`, `AnnouncementCategory`
+- **Strapi:** `api::announcement.announcement` — `title` (string), `body` (richtext/text), `category` (enum `general|class|payment|event`), `important` (boolean), `publishedAt` (draft & publish), optional `audience` (enum `all|online|siwes|post-secondary`, or relation to batches). Read tracking: `api::announcement-read.announcement-read` — `announcement` (relation), `user` (relation), unique per pair.
+- **Permissions:** Authenticated: `announcement.find/findOne` (published only); `announcement-read.create` + `find` scoped to own user (policy). Admin (Module 7): full CRUD on announcements.
+
+### Batch change requests & hybrid days
+- **Service:** `lib/services/schedule-request.service.ts` — `fetchBatchChangeRequests`, `createBatchChangeRequest`, `fetchHybridDays`, `saveHybridDays`
+- **Types:** `lib/types/schedule-request.types.ts` — `BatchChangeRequest`, `HybridDaysPreference`
+- **Strapi:** `api::batch-change-request.batch-change-request` — `enrollment` (relation), `fromTimeBatch`/`toTimeBatch` (enum `morning|noon|evening`), `reason` (text, ≤500), `status` (enum `pending|approved|declined`, default pending), `adminNote` (text). On `enrollment`: `hybridDays` (json array of `Mon`…`Sat`).
+- **Permissions:** Authenticated: `create` and `find` own (policy on `enrollment.user`). Admin: `find`, `update` (approve/decline, Module 7).
+
+### Free data deliveries & line change
+- **Service:** `lib/services/free-data.service.ts` — `fetchDataDeliveries(token, userId, line)`, `fetchDataLineRequests`, `createDataLineRequest`
+- **Types:** `lib/types/free-data.types.ts` — `DataDelivery`, `DataLineChangeRequest`, `DataNetwork`
+- **Strapi:** `api::data-delivery.data-delivery` — `enrollment` (relation), `month` (integer 1–12), `network` (enum `Mtn|Glo|Airtel|mobile9`), `number` (string, 10 digits), `bundle` (string), `status` (enum `scheduled|delivered|failed`), `scheduledFor`, `deliveredAt` (datetime). `api::data-line-request.data-line-request` — `enrollment`, `network`, `number`, `status` (pending/approved/declined).
+- **Permissions:** Authenticated: `data-delivery.find` own; `data-line-request.create` + `find` own. Admin: full (Module 7 free data view).
+
+### Referrals
+- **Service:** `lib/services/referral.service.ts` — `fetchReferralSummary(token, userId, username)`
+- **Types:** `lib/types/referral.types.ts` — `ReferralSummary`, `Referral`
+- **Strapi:** on `user` or `enrollment`: `myReferralCode` (string, unique, generated on enrolment). Referred students are enrollments whose existing `referralCode` equals it. Expose a custom endpoint `GET /api/referrals/me` returning masked names (first name + initial), joined date and paid status — never full records.
+- **Permissions:** Authenticated: the custom `me` endpoint only.
+
+### Support tickets
+- **Service:** `lib/services/support-ticket.service.ts` — `fetchTickets`, `createTicket`, `replyToTicket`
+- **Types:** `lib/types/support.types.ts` — `SupportTicket`, `TicketMessage`, `TicketCategory`, `TicketStatus`
+- **Strapi:** `api::support-ticket.support-ticket` — `user` (relation), `subject` (string ≤120), `category` (enum `payment|class|account|data|other`), `status` (enum `open|answered|resolved`). `api::ticket-message.ticket-message` — `ticket` (relation), `from` (enum `student|support`), `body` (text ≤2000), `author` (relation to user).
+- **Permissions:** Authenticated: create/find own tickets and messages (policy on `user`). Admin: full (Module 7 support inbox).
+
+## Other Module 6 items
+
+- **`enrollment.timeBatch`** (enum `morning|noon|evening`): which timetable a student attends. Until it exists the Class schedule page lets the student pick which timetable to view.
+- **`enrollment.studentNumber`** (string, unique): a real student number. The ID card shows a display number derived from the enrollment id (`SNC-00042`) until then.
+- **Identity:** all server checks now use `/api/users/me?populate=role` with the student's token (`lib/auth/verified-user.ts`); the `auth_user` cookie is display-only and no longer read. Admin is still "user id in `ADMIN_USER_IDS`" (`lib/auth/roles.ts`); consider moving it to a Strapi role (the verified response already includes `role`).
+- **`users-permissions` → Authenticated → `me`** must stay enabled (identity depends on it).
+
+<!-- Template for new entries:
 
 ### <Feature>
 - **Service:** `lib/services/<name>.service.ts` — `fnName(args): Promise<Type>`

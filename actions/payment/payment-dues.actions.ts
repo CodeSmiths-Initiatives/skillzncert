@@ -22,6 +22,8 @@ import {
 } from "@/lib/services/payment-due.service";
 import { getAuthUser } from "@/lib/auth/get-auth-user";
 import { isAdmin } from "@/lib/auth/roles";
+import { requireAdmin, requireUser } from "@/lib/auth/guards";
+import { fetchOwnEnrollment } from "@/lib/payments/own-enrollment";
 import type { 
   CreatePaymentDueInput,
 } from "@/lib/services/payment-due.service";
@@ -33,6 +35,9 @@ export async function createPaymentDueAction(
   paymentDueData: CreatePaymentDueInput
 ) {
   try {
+    // Admins only: students pay instalments through verified checkout (checkout.actions.ts)
+    const guard = await requireAdmin();
+    if (!guard.ok) return { success: false, message: guard.message };
     const cookieStore = await cookies();
     const token = cookieStore.get("auth_token")?.value;
 
@@ -85,6 +90,9 @@ export async function createPaymentDuesBatchAction(
   paymentDues: CreatePaymentDueInput[]
 ) {
   try {
+    // Admins only: students pay instalments through verified checkout (checkout.actions.ts)
+    const guard = await requireAdmin();
+    if (!guard.ok) return { success: false, message: guard.message };
     const cookieStore = await cookies();
     const token = cookieStore.get("auth_token")?.value;
 
@@ -137,7 +145,8 @@ export async function createPaymentDuesBatchAction(
 /**
  * Fetches all payment dues for a user
  */
-export async function getUserPaymentDues(userId: number | string) {
+/** The signed-in student's dues. The argument is ignored (kept for old callers); identity comes from the server. */
+export async function getUserPaymentDues(userId?: number | string) {
   try {
     const { user, token } = await getAuthUser();
 
@@ -145,7 +154,7 @@ export async function getUserPaymentDues(userId: number | string) {
       return { success: false, message: "Unauthorized", data: [] };
     }
 
-    if (String(userId) !== String(user.id)) {
+    if (userId !== undefined && String(userId) !== String(user.id)) {
       console.warn("Blocked cross-user payment due fetch attempt", {
         requestedUserId: userId,
         authenticatedUserId: user.id,
@@ -247,6 +256,15 @@ export async function getPendingPaymentDues(userId: number | string) {
  */
 export async function getEnrollmentPaymentDues(enrollmentDocumentId: string) {
   try {
+    // Admins, or the student who owns this enrollment
+    const guard = await requireUser();
+    if (!guard.ok) return { success: false, message: guard.message, data: [] };
+    if (!isAdmin(guard.user)) {
+      const own = await fetchOwnEnrollment(guard.user.id, guard.token);
+      if (!own || own.documentId !== enrollmentDocumentId) {
+        return { success: false, message: "You can only view your own payments.", data: [] };
+      }
+    }
     const cookieStore = await cookies();
     const token = cookieStore.get("auth_token")?.value;
 
@@ -285,6 +303,9 @@ export async function updatePaymentDueAction(
   paymentDueData: Partial<CreatePaymentDueInput>
 ) {
   try {
+    // Admins only: students pay instalments through verified checkout (checkout.actions.ts)
+    const guard = await requireAdmin();
+    if (!guard.ok) return { success: false, message: guard.message };
     const cookieStore = await cookies();
     const token = cookieStore.get("auth_token")?.value;
 
@@ -326,6 +347,9 @@ export async function markPaymentDueAsPaidAction(
   }
 ) {
   try {
+    // Admins only: students pay instalments through verified checkout (checkout.actions.ts)
+    const guard = await requireAdmin();
+    if (!guard.ok) return { success: false, message: guard.message };
     const cookieStore = await cookies();
     const token = cookieStore.get("auth_token")?.value;
 
@@ -369,6 +393,9 @@ export async function markPaymentDueAsPaidAction(
  */
 export async function deletePaymentDueAction(documentId: string) {
   try {
+    // Admins only: students pay instalments through verified checkout (checkout.actions.ts)
+    const guard = await requireAdmin();
+    if (!guard.ok) return { success: false, message: guard.message };
     const cookieStore = await cookies();
     const token = cookieStore.get("auth_token")?.value;
 

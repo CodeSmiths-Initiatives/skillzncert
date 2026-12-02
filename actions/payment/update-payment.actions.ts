@@ -1,5 +1,6 @@
 "use server";
 
+import { requireAdmin } from "@/lib/auth/guards";
 import { cookies } from "next/headers";
 import { updatePayment, deletePayment } from "@/lib/services/payment.service";
 import type { CreatePaymentInput } from "@/lib/services/payment.service";
@@ -9,6 +10,8 @@ export async function updatePaymentAction(
   paymentData: Partial<CreatePaymentInput>
 ) {
   try {
+    const guard = await requireAdmin();
+    if (!guard.ok) return { success: false, message: guard.message };
     const cookieStore = await cookies();
     const token = cookieStore.get("auth_token")?.value;
 
@@ -38,6 +41,8 @@ export async function updatePaymentAction(
 
 export async function deletePaymentAction(documentId: string) {
   try {
+    const guard = await requireAdmin();
+    if (!guard.ok) return { success: false, message: guard.message };
     const cookieStore = await cookies();
     const token = cookieStore.get("auth_token")?.value;
 

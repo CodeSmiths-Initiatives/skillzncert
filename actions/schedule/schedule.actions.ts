@@ -1,6 +1,7 @@
 "use server";
 
 import { getAuthUser } from "@/lib/auth/get-auth-user";
+import { isAdmin } from "@/lib/auth/roles";
 import {
   getBatchSchedule,
   getAllBatchSchedules,
@@ -94,6 +95,11 @@ export async function saveBatchScheduleAction(
       success: false,
       message: "Unauthorized. Please log in again.",
     };
+  }
+
+
+  if (!isAdmin(user)) {
+    return { success: false, message: "Only administrators can change the class schedule." };
   }
 
   try {

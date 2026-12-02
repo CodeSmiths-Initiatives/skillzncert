@@ -1,6 +1,26 @@
 import type { PlanCategory, PlanTier } from "@/lib/plan-intent";
 
 /** Paystack popup config built by startPlanCheckoutAction (no secrets). */
+export type CheckoutMetadata =
+  | {
+      type?: "plan";
+      userId: number;
+      enrollmentDocumentId: string;
+      category: PlanCategory;
+      tier: PlanTier;
+      instalment: number;
+      custom_fields: { display_name: string; variable_name: string; value: string }[];
+    }
+  | {
+      type: "instalment";
+      userId: number;
+      enrollmentDocumentId: string;
+      dueDocumentId: string;
+      planId: string;
+      instalment: number;
+      custom_fields: { display_name: string; variable_name: string; value: string }[];
+    };
+
 export type CheckoutConfig = {
   reference: string;
   email: string;
@@ -8,14 +28,7 @@ export type CheckoutConfig = {
   currency: "NGN";
   subaccount: string;
   channels: string[];
-  metadata: {
-    userId: number;
-    enrollmentDocumentId: string;
-    category: PlanCategory;
-    tier: PlanTier;
-    instalment: number;
-    custom_fields: { display_name: string; variable_name: string; value: string }[];
-  };
+  metadata: CheckoutMetadata;
 };
 
 export type PaymentReceipt = {
@@ -29,6 +42,8 @@ export type PaymentReceipt = {
   email: string;
   totalInstalments: number;
   nextPaymentDate: string | null;
+  /** Set for instalment payments (2, 3, 4…). */
+  instalmentNumber?: number;
 };
 
 export type VerifyResult =
@@ -36,6 +51,7 @@ export type VerifyResult =
   | { state: "failed"; reference: string; cancelled?: boolean }
   | { state: "not_found"; reference: string }
   | { state: "mismatch"; reference: string }
+  | { state: "duplicate"; reference: string }
   | { state: "pending"; reference: string }
   | { state: "network_error"; reference: string }
   | { state: "error"; reference: string; message: string }

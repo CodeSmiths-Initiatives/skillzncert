@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { getVerifiedUser, VerifyUnavailableError } from "./verified-user";
 
 export type AuthUser = {
   id: number;
@@ -7,31 +7,24 @@ export type AuthUser = {
   email: string;
 };
 
-export async function getAuthUser(): Promise<{
-    user: AuthUser | null;
-    token: string | null;
-}> {
-  const cookieStore = cookies();
-
-  const token = (await cookieStore).get("auth_token")?.value ?? null;
-  const userCookie = (await cookieStore).get("auth_user")?.value;
-
-  if (!token || !userCookie) {
-    return { user: null, token: null };
-  }
-
+/**
+ * The signed-in user, verified with Strapi on every request (see verified-user.ts).
+ * Kept for existing callers; it no longer reads the auth_user cookie (which the browser
+ * can edit). Returns { user: null, token: null } when not logged in or the token is invalid.
+ * If Strapi is unreachable it also returns nulls (callers treat that as "please log in"),
+ * except pages under /dashboard, which use getVerifiedUser() and show a "can't reach
+ * server" error instead.
+ */
+export async function getAuthUser(): Promise<{ user: AuthUser | null; token: string | null }> {
   try {
-    const parsed = JSON.parse(decodeURIComponent(userCookie));
+    const { user, token } = await getVerifiedUser();
+    if (!user || !token) return { user: null, token: null };
     return {
       token,
-      user: {
-        id: parsed.id,
-        documentId: parsed.documentId,
-        username: parsed.username,
-        email: parsed.email || "",
-      },
+      user: { id: user.id, documentId: user.documentId, username: user.username, email: user.email },
     };
-  } catch {
-    return { user: null, token: null };
+  } catch (error) {
+    if (error instanceof VerifyUnavailableError) return { user: null, token: null };
+    throw error;
   }
 }

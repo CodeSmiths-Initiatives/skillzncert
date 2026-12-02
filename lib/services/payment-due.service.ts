@@ -346,6 +346,21 @@ export async function updatePaymentDue(
  * @param token - Authorization token
  * @returns Updated payment due identifiers
  */
+/** One payment due by documentId. Throws on Strapi errors; null if it doesn't exist. */
+export async function fetchPaymentDueById(
+  documentId: string,
+  token: string
+): Promise<PaymentDueData | null> {
+  const res = await fetch(
+    `${process.env.STRAPI_URL}/api/payment-dues/${encodeURIComponent(documentId)}`,
+    { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }
+  );
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Payment due lookup failed: ${res.status}`);
+  const json = await res.json();
+  return (json?.data as PaymentDueData | undefined) ?? null;
+}
+
 export async function markPaymentDueAsPaid(
   documentId: string,
   paymentInfo: {

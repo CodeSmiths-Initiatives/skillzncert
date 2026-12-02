@@ -1,13 +1,8 @@
 import { AdminPaymentsSection } from "@/features/dashboard/AdminPaymentsSection";
-import { PaymentsSection } from "@/features/dashboard/PaymentsSection";
+import { StudentPayments } from "@/features/student/payments/StudentPayments";
 import { requireDashboardUser } from "@/lib/auth/dashboard-user";
 
 export default async function DashboardPaymentsPage() {
-  const { user, admin } = await requireDashboardUser();
-
-  return admin ? (
-    <AdminPaymentsSection />
-  ) : (
-    <PaymentsSection userId={user.id} userEmail={user.email || ""} />
-  );
+  const { admin } = await requireDashboardUser();
+  return admin ? <AdminPaymentsSection /> : <StudentPayments />;
 }

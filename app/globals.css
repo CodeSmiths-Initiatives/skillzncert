@@ -309,6 +309,23 @@ html:has([data-surface=landing]) {
   }
 }
 
+/* Print one element (receipt, statement, ID card) — see lib/student/print.ts */
+@media print {
+  body.printing * {
+    visibility: hidden !important;
+  }
+  body.printing .print-target,
+  body.printing .print-target * {
+    visibility: visible !important;
+  }
+  body.printing .print-target {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    box-shadow: none !important;
+  }
+}
+
 /* Print styles */
 @media print {
   .no-print {

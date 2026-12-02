@@ -16,11 +16,12 @@ import { revalidatePath } from "next/cache";
 import { logAuditAction, logPaymentCompleted } from "@/actions/audit/audit.actions";
 import { getAuthUser } from "@/lib/auth/get-auth-user";
 import { fetchOwnEnrollment } from "@/lib/payments/own-enrollment";
-import { readMetadata, verifyPaystackTransaction } from "@/lib/payments/paystack-server";
+import { readMetadata, verifyPaystackTransaction, type PaystackTransaction } from "@/lib/payments/paystack-server";
 import {
   APPLICATION_TO_PLAN_CATEGORY,
   CATEGORY_LABELS,
   expectedFirstChargeKobo,
+  PLATFORM_FEE_KOBO,
   isPlanCategory,
   isPlanTier,
   planDates,
@@ -31,7 +32,18 @@ import type { CheckoutConfig, PaymentReceipt, VerifyResult } from "@/lib/payment
 import { CATEGORY_TO_PLAN_TYPE } from "@/lib/plan-intent";
 import { assignBatchToEnrollee } from "@/lib/services/batch.service";
 import { updateEnrollmentPayment } from "@/lib/services/enrollment.service";
-import { createPaymentDuesBatch } from "@/lib/services/payment-due.service";
+import {
+  createPaymentDuesBatch,
+  fetchPaymentDueById,
+  fetchPaymentDuesByUser,
+  markPaymentDueAsPaid,
+  type PaymentDueData,
+} from "@/lib/services/payment-due.service";
+import {
+  ONLINE_PAYMENT_PLANS,
+  POST_SECONDARY_PAYMENT_PLANS,
+  SIWES_PAYMENT_PLANS,
+} from "@/lib/payment-plans";
 import { createPayment, fetchPaymentByReference } from "@/lib/services/payment.service";
 import { generatePaymentReference } from "@/lib/services/paystack.service";
 import { generatePaymentDues } from "@/lib/utils/installment-calculator";
@@ -95,6 +107,100 @@ export async function startPlanCheckoutAction(input: {
   };
 }
 
+/* ======================= Start instalment checkout ======================= */
+
+/** Allowed instalment amounts for a plan id, from payment-plans.ts (all categories using that id). */
+function allowedInstalmentAmounts(planId: string): number[] {
+  return [ONLINE_PAYMENT_PLANS, SIWES_PAYMENT_PLANS, POST_SECONDARY_PAYMENT_PLANS]
+    .flatMap((plans) => Object.values(plans))
+    .filter((p) => p.id === planId && p.installments.count > 1)
+    .map((p) => p.installments.subsequentPayment);
+}
+
+function isValidDueAmount(due: PaymentDueData): boolean {
+  return allowedInstalmentAmounts(due.planId).includes(Number(due.dueAmount));
+}
+
+/** The student's pending dues, earliest first. */
+async function pendingDues(userId: number, token: string): Promise<PaymentDueData[]> {
+  const dues = await fetchPaymentDuesByUser(userId, token);
+  return dues
+    .filter((d) => d.status === "pending" || d.status === "overdue")
+    .sort((a, b) => a.installmentNumber - b.installmentNumber || +new Date(a.dueDate) - +new Date(b.dueDate));
+}
+
+export async function startInstalmentCheckoutAction(
+  dueDocumentId: unknown
+): Promise<{ ok: true; checkout: CheckoutConfig } | { ok: false; message: string }> {
+  const { user, token } = await getAuthUser();
+  if (!user || !token) return { ok: false, message: "Your session has expired. Please log in again." };
+  if (typeof dueDocumentId !== "string" || !dueDocumentId) {
+    return { ok: false, message: "Please choose an instalment to pay." };
+  }
+
+  const subaccount = process.env.PAYSTACK_SUBACCOUNT_CODE?.trim();
+  if (!subaccount) {
+    console.error("[checkout] PAYSTACK_SUBACCOUNT_CODE is not set; checkout blocked.");
+    return { ok: false, message: "Online payment is temporarily unavailable. Please try again later or contact support." };
+  }
+
+  const readToken = strapiWriteToken(token);
+  let due: PaymentDueData | null;
+  let enrollment;
+  let pending: PaymentDueData[];
+  try {
+    [due, enrollment, pending] = await Promise.all([
+      fetchPaymentDueById(dueDocumentId, readToken),
+      fetchOwnEnrollment(user.id, token),
+      pendingDues(user.id, readToken),
+    ]);
+  } catch (error) {
+    console.error("[instalment checkout] lookup", error);
+    return { ok: false, message: "We couldn't reach the server. Check your connection and try again." };
+  }
+
+  // Must be this student's own pending due
+  if (!due || !enrollment || String(due.userDocumentId) !== String(user.id) || due.enrollmentDocumentId !== enrollment.documentId) {
+    return { ok: false, message: "We couldn't find that instalment on your account." };
+  }
+  if (due.status === "paid") return { ok: false, message: "This instalment is already paid." };
+  if (due.status === "cancelled") return { ok: false, message: "This instalment was cancelled. Contact support if you think that's wrong." };
+  // Only the earliest pending instalment can be paid
+  if (pending[0]?.documentId !== due.documentId) {
+    return { ok: false, message: `Please pay instalment ${pending[0]?.installmentNumber ?? ""} first.`.replace("  ", " ") };
+  }
+  if (!isValidDueAmount(due)) {
+    console.error("[instalment checkout] due amount doesn't match payment-plans.ts", due.documentId, due.dueAmount);
+    return {
+      ok: false,
+      message: "This instalment's amount doesn't match your plan. Please contact support before paying.",
+    };
+  }
+
+  return {
+    ok: true,
+    checkout: {
+      reference: generatePaymentReference(),
+      email: user.email,
+      amount: Number(due.dueAmount) + PLATFORM_FEE_KOBO,
+      currency: "NGN",
+      subaccount,
+      channels: ["card"],
+      metadata: {
+        type: "instalment",
+        userId: user.id,
+        enrollmentDocumentId: enrollment.documentId,
+        dueDocumentId: due.documentId,
+        planId: due.planId,
+        instalment: due.installmentNumber,
+        custom_fields: [
+          { display_name: "Plan", variable_name: "plan", value: `${due.planName} - Installment ${due.installmentNumber}` },
+        ],
+      },
+    },
+  };
+}
+
 /* ======================= Verify payment ======================= */
 
 // One verification per reference at a time on this server (covers double clicks,
@@ -148,6 +254,10 @@ async function runVerification(user: User, token: string, reference: string): Pr
   }
   if (!enrollment || enrollment.documentId !== meta.enrollmentDocumentId) {
     return { state: "not_found", reference };
+  }
+
+  if (meta.type === "instalment") {
+    return runInstalmentVerification(user, token, reference, tx, meta, enrollment.documentId);
   }
 
   // 3. Amount and currency must match the plan from payment-plans.ts (+ fee)
@@ -292,6 +402,158 @@ async function runVerification(user: User, token: string, reference: string): Pr
 
   revalidatePath("/dashboard");
   return { state: "success", receipt: receipt(batchName, nextPaymentDate.toISOString()) };
+}
+
+/**
+ * Instalment payments: Paystack already confirmed success, NGN-check below, and the
+ * payment belongs to this student. Order: payment record + audit log, then mark the due paid
+ * (so the due stores the payment's documentId). Idempotent per reference.
+ */
+async function runInstalmentVerification(
+  user: User,
+  token: string,
+  reference: string,
+  tx: PaystackTransaction,
+  meta: Record<string, unknown>,
+  enrollmentDocumentId: string
+): Promise<VerifyResult> {
+  const writeToken = strapiWriteToken(token);
+  const dueId = typeof meta.dueDocumentId === "string" ? meta.dueDocumentId : "";
+
+  let due: PaymentDueData | null;
+  try {
+    due = dueId ? await fetchPaymentDueById(dueId, writeToken) : null;
+  } catch (error) {
+    console.error("[verify instalment] due lookup", error);
+    return { state: "network_error", reference };
+  }
+  if (!due || String(due.userDocumentId) !== String(user.id) || due.enrollmentDocumentId !== enrollmentDocumentId) {
+    return { state: "not_found", reference };
+  }
+
+  const expected = Number(due.dueAmount) + PLATFORM_FEE_KOBO;
+  if (!isValidDueAmount(due) || tx.currency !== "NGN" || tx.amount !== expected) {
+    await logMismatch(user, reference, "instalment amount or currency mismatch", {
+      expectedKobo: expected,
+      paidKobo: tx.amount,
+      currency: tx.currency,
+      dueDocumentId: due.documentId,
+      planId: due.planId,
+    });
+    return { state: "mismatch", reference };
+  }
+
+  const paidAt = tx.paid_at ? new Date(tx.paid_at) : new Date();
+  const amountNaira = tx.amount / 100;
+
+  const receipt = async (): Promise<PaymentReceipt> => {
+    let next: PaymentDueData | undefined;
+    try {
+      next = (await pendingDues(user.id, writeToken)).find((d) => d.documentId !== due!.documentId);
+    } catch {
+      next = undefined;
+    }
+    return {
+      reference,
+      planName: due!.planName,
+      categoryLabel: `Instalment ${due!.installmentNumber} of ${due!.totalInstallments}`,
+      amountKobo: tx.amount,
+      paidAt: paidAt.toISOString(),
+      batchName: null,
+      customerCode: tx.customer?.customer_code ?? null,
+      email: user.email,
+      totalInstalments: due!.totalInstallments,
+      nextPaymentDate: next?.dueDate ?? null,
+      instalmentNumber: due!.installmentNumber,
+    };
+  };
+
+  const markDuePaid = (paymentDocumentId: string) =>
+    markPaymentDueAsPaid(
+      due!.documentId,
+      { paidAmount: amountNaira, paidDate: paidAt.toISOString(), paymentReference: reference, paymentDocumentId },
+      writeToken
+    );
+
+  // Idempotent: already recorded → repair the due if an earlier attempt stopped half-way
+  let existing;
+  try {
+    existing = await fetchPaymentByReference(reference, writeToken);
+  } catch (error) {
+    console.error("[verify instalment] payment lookup", error);
+    return { state: "network_error", reference };
+  }
+  if (existing) {
+    if (due.status !== "paid") {
+      try {
+        await markDuePaid(existing.documentId);
+      } catch (error) {
+        console.error("[verify instalment] repair due", error);
+        return { state: "error", reference, message: "Your payment was received, but we couldn't update your instalment. Please try again in a moment." };
+      }
+    }
+    return { state: "success", receipt: await receipt() };
+  }
+
+  // Already paid with a different reference → record the money, flag for a refund
+  const alreadyPaid = due.status === "paid" && due.paymentReference && due.paymentReference !== reference;
+
+  let paymentDocumentId: string;
+  try {
+    const created = await createPayment(
+      {
+        userDocumentId: user.id.toString(),
+        enrollmentDocumentId,
+        paymentMode: "Online",
+        month: paidAt.toLocaleString("en-US", { month: "long", timeZone: "Africa/Lagos" }),
+        year: Number(paidAt.toLocaleString("en-US", { year: "numeric", timeZone: "Africa/Lagos" })),
+        amount: amountNaira,
+        emailAddress: user.email,
+        paymentDate: paidAt.toISOString(),
+        reference,
+        planId: due.planId,
+        planName: `${due.planName} - Installment ${due.installmentNumber}`,
+        planAmount: amountNaira,
+        planDiscount: 0,
+      },
+      writeToken
+    );
+    paymentDocumentId = created.documentId;
+  } catch (error) {
+    console.error("[verify instalment] create payment failed", error);
+    return { state: "error", reference, message: "Your payment was received, but we couldn't save your receipt. Please try again in a moment." };
+  }
+
+  await logPaymentCompleted(user.username, amountNaira, `${due.planName} - Installment ${due.installmentNumber}`, paymentDocumentId, {
+    paymentMode: "Online",
+    planId: due.planId,
+    reference,
+    dueDocumentId: due.documentId,
+    enrollmentId: enrollmentDocumentId,
+  });
+
+  if (alreadyPaid) {
+    await logAuditAction({
+      action: "update",
+      entityType: "payment",
+      entityId: paymentDocumentId,
+      description: `Duplicate payment: instalment ${due.installmentNumber} was already paid (${due.paymentReference}); ${reference} needs a refund`,
+      severity: "critical",
+      metadata: { reference, previousReference: due.paymentReference, dueDocumentId: due.documentId },
+    });
+    return { state: "duplicate", reference };
+  }
+
+  try {
+    await markDuePaid(paymentDocumentId);
+  } catch (error) {
+    console.error("[verify instalment] mark due paid failed", error);
+    return { state: "error", reference, message: "Your payment was received, but we couldn't update your instalment. Please try again in a moment." };
+  }
+
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/payments");
+  return { state: "success", receipt: await receipt() };
 }
 
 async function logMismatch(user: User, reference: string, reason: string, details: Record<string, unknown>) {

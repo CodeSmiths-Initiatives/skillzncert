@@ -1,3 +1,4 @@
+import "server-only";
 /**
  * Paystack server API. Uses PAYSTACK_SECRET_KEY, so this module must only be imported
  * by server actions / server code — never by a client component.

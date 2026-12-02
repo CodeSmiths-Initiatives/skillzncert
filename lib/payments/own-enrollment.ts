@@ -1,3 +1,4 @@
+import "server-only";
 /** The signed-in student's own enrollment (read with their token). Server-side only. */
 export type OwnEnrollment = {
   documentId: string;

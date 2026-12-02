@@ -11,6 +11,7 @@
  */
 
 import { getAuthUser } from "@/lib/auth/get-auth-user";
+import { isAdmin as isAdminUser } from "@/lib/auth/roles";
 import {
   createAuditLog,
   getAuditLogs,
@@ -92,6 +93,11 @@ export async function getAuditLogsAction(query: AuditLogQuery = {}) {
     };
   }
 
+
+  if (!isAdminUser(user)) {
+    return { success: false, message: "Only administrators can view the activity log.", data: null };
+  }
+
   try {
     const result = await getAuditLogs(query, token);
 
@@ -129,8 +135,9 @@ export async function getRecentActivityAction(limit: number = 10, isAdmin: boole
   }
 
   try {
-    // Pass isAdmin to service layer for role-based filtering
-    const activities = await getRecentActivity(limit, token, isAdmin);
+    // Role comes from the verified user on the server; the isAdmin argument from the
+    // browser can only narrow the feed, never widen it.
+    const activities = await getRecentActivity(limit, token, isAdmin && isAdminUser(user));
 
     return {
       success: true,

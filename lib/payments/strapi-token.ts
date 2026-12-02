@@ -1,3 +1,4 @@
+import "server-only";
 /**
  * Token for privileged Strapi writes (enrollment paid/batch, payments, payment dues).
  * Server-side only: never import this from a client component.

@@ -1,10 +1,9 @@
 import { notFound } from "next/navigation";
-import { ProfileSection } from "@/features/dashboard/ProfileSection";
+import { StudentProfile } from "@/features/student/profile/StudentProfile";
 import { requireDashboardUser } from "@/lib/auth/dashboard-user";
 
 export default async function DashboardProfilePage() {
-  const { admin } = await requireDashboardUser();
+  const { user, admin } = await requireDashboardUser();
   if (admin) notFound();
-
-  return <ProfileSection />;
+  return <StudentProfile email={user.email} />;
 }

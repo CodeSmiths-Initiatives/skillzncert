@@ -7,9 +7,10 @@ import { THEME_COOKIE, parseTheme } from "@/lib/theme";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, admin } = await requireDashboardUser();
-  const theme = NEW_FEATURES_ENABLED
-    ? parseTheme((await cookies()).get(THEME_COOKIE)?.value)
-    : "light";
+  // Students: dark mode is on now (all student sections restyled in Module 6).
+  // Admins: still behind the flag until their sections are restyled (Module 7).
+  const themeEnabled = !admin || NEW_FEATURES_ENABLED;
+  const theme = themeEnabled ? parseTheme((await cookies()).get(THEME_COOKIE)?.value) : "light";
 
   return (
     <>
@@ -17,7 +18,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <DashboardShell
         role={admin ? "admin" : "student"}
         username={user.username}
-        showThemeToggle={NEW_FEATURES_ENABLED}
+        showThemeToggle={themeEnabled}
         theme={theme}
       >
         {children}
