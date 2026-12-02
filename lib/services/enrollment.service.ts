@@ -624,12 +624,9 @@ export async function updateEnrollmentData(
     const passportFile = formData.get("files.passport") as File | null;
     const schoolIdFile = formData.get("files.schoolIdCard") as File | null;
 
-    console.log("Passport file:", passportFile, "Size:", passportFile?.size);
-    console.log("School ID file:", schoolIdFile, "Size:", schoolIdFile?.size);
 
     // Upload passport if new file provided
     if (passportFile && passportFile instanceof File && passportFile.size > 0) {
-      console.log("Uploading passport...");
       const passportFormData = new FormData();
       passportFormData.append("files", passportFile, passportFile.name);
 
@@ -641,18 +638,15 @@ export async function updateEnrollmentData(
         body: passportFormData,
       });
 
-      console.log("Passport upload response:", passportRes.status);
 
       if (passportRes.ok) {
         const passportUploaded = await passportRes.json();
         updateData.passport = passportUploaded[0]?.id;
-        console.log("Passport uploaded, ID:", updateData.passport);
       }
     }
 
     // Upload school ID card if new file provided
     if (schoolIdFile && schoolIdFile instanceof File && schoolIdFile.size > 0) {
-      console.log("Uploading school ID...");
       const schoolIdFormData = new FormData();
       schoolIdFormData.append("files", schoolIdFile, schoolIdFile.name);
 
@@ -664,12 +658,10 @@ export async function updateEnrollmentData(
         body: schoolIdFormData,
       });
 
-      console.log("School ID upload response:", schoolIdRes.status);
 
       if (schoolIdRes.ok) {
         const schoolIdUploaded = await schoolIdRes.json();
         updateData.schoolIdCard = schoolIdUploaded[0]?.id;
-        console.log("School ID uploaded, ID:", updateData.schoolIdCard);
       }
     }
 

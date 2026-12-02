@@ -32,7 +32,7 @@ export function FilterSelect({ value, onChange, label, children, className }: { 
       aria-label={label}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className={cn("select-chevron h-10 cursor-pointer appearance-none rounded-[11px] border border-line bg-surface pl-3 pr-9 text-sm text-ink outline-none focus:border-brand", className)}
+      className={cn("select-chevron h-10 cursor-pointer appearance-none rounded-[11px] border border-line bg-surface pl-3 pr-9 text-sm text-ink outline-none focus-visible:border-brand focus-visible:ring-[3px] focus-visible:ring-brand/20", className)}
     >
       {children}
     </select>

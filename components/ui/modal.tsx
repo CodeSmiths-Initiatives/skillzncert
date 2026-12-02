@@ -110,8 +110,7 @@ export function Modal({
               <button
                 onClick={onClose}
                 className={`p-2 rounded-lg transition-colors ${headerClassName ? "hover:bg-white/10" : "hover:bg-hover"}`}
-                aria-label="Close modal"
-                suppressHydrationWarning
+                aria-label="Close"
               >
                 <X className={`h-5 w-5 ${headerClassName ? "text-white" : "text-ink-3"}`} />
               </button>

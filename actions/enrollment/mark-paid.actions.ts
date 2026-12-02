@@ -70,10 +70,6 @@ export async function markEnrollmentPaidAction(data: {
         batchName = batchAssignment.batchName;
       } else {
         batchName = batchAssignment.batchName;
-        console.log(
-          `[MarkPaidAction] Assigned to ${batchName}:`,
-          batchAssignment.message
-        );
       }
     }
 

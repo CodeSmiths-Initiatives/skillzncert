@@ -237,7 +237,7 @@ function ScheduleRequests({ current }: { current: BatchType }) {
             </option>
           ))}
         </Select>
-        <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why would you like to change? e.g. new work hours" maxLength={500} />
+        <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why would you like to change? e.g. new work hours" maxLength={500} aria-label="Reason for changing batch" />
         <Button onClick={submit} loading={pending} disabled={!to}>
           <Repeat /> Request change
         </Button>

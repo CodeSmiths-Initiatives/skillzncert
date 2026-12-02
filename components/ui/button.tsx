@@ -72,7 +72,6 @@ function Button({
       className={cn(buttonVariants({ variant, size, className }))}
       disabled={disabled || showSpinner}
       aria-busy={showSpinner || undefined}
-      suppressHydrationWarning
       {...props}
     >
       {showSpinner ? (
