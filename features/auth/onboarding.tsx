@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/toast/ToastContext";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { parsePlanIntent, withPlanIntent } from "@/lib/plan-intent";
 import { useState, useTransition } from "react";
 import { BiSolidImageAdd } from "react-icons/bi";
 import { submitEnrollmentAction } from "@/actions/enrollment/create-enrollment.actions";
@@ -20,6 +21,8 @@ import {
 
 export default function Onboarding() {
   const router = useRouter();
+  // Plan picked on the landing page (?plan=&category=), carried on to the plan step
+  const planIntent = parsePlanIntent(useSearchParams());
   const { showToast } = useToast();
   const [isPending, startTransition] = useTransition();
 
@@ -196,7 +199,7 @@ export default function Onboarding() {
         description: "Your enrollment has been successfully saved.",
       });
 
-      router.replace("/payment");
+      router.replace(withPlanIntent("/payment", planIntent));
     });
   };
 

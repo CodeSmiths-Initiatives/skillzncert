@@ -1,19 +1,14 @@
-import AdminDashboard from "@/features/dashboard/AdminDashboard";
-import UserDashboard from "@/features/dashboard/UserDashboard";
-import { getAuthUser } from "@/lib/auth/get-auth-user";
-import { isAdmin } from "@/lib/auth/roles";
-import { redirect } from "next/navigation";
+import { OverviewSection } from "@/features/dashboard/OverviewSection";
+import { requireDashboardUser } from "@/lib/auth/dashboard-user";
 
-export default async function DashboardPage() {
-  const { user } = await getAuthUser();
+export default async function DashboardOverviewPage() {
+  const { user, admin } = await requireDashboardUser();
 
-  if (!user) {
-    redirect("/login");
-  }
-
-  // Use centralized role checking utility
-  // This is now the single source of truth for role determination
-  const userIsAdmin = isAdmin(user);
-
-  return userIsAdmin ? <AdminDashboard user={user} /> : <UserDashboard user={user} />;
+  return (
+    <OverviewSection
+      isAdmin={admin}
+      userId={user.id}
+      userDocumentId={admin ? undefined : user.documentId || user.id.toString()}
+    />
+  );
 }

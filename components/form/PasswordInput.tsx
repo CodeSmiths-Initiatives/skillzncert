@@ -30,13 +30,13 @@ export function PasswordInput({
         onChange={onChange}
         onBlur={onBlur}
         placeholder={placeholder}
-        className="pr-10"
+        className="pr-11"
       />
 
       <button
         type="button"
         onClick={() => setShow((s) => !s)}
-        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+        className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-lg text-ink-3 transition hover:bg-hover hover:text-ink"
         aria-label={show ? "Hide password" : "Show password"}
       >
         {show ? <EyeOff size={18} /> : <Eye size={18} />}

@@ -1,333 +1,280 @@
-@import url('https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap');
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/*
+ * Dark mode is driven by data-theme on <html> (set from the `theme` cookie in app/layout.tsx).
+ * Anything inside a [data-theme=light] wrapper (landing, auth, application/payment flow) stays light,
+ * so `dark:` utilities must not apply there either.
+ */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *):not(:where([data-theme=light], [data-theme=light] *)));
 
-@custom-variant dark (&:is(.dark *));
-
-/* :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* ==========================================================================
+   Design tokens → Tailwind utilities
+   `inline` makes each utility read the CSS variable on the element itself,
+   so values switch with [data-theme] and [data-surface] wrappers.
+   ========================================================================== */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  /* Typography — Montserrat everywhere, loaded by next/font in app/layout.tsx */
+  --font-sans: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
 
-/* /* @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-/* }   
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-} */
-
-@theme inline {
-
+  /* Radius */
   --radius-sm: calc(var(--radius) - 4px);
-
   --radius-md: calc(var(--radius) - 2px);
-
   --radius-lg: var(--radius);
-
   --radius-xl: calc(var(--radius) + 4px);
-
   --radius-2xl: calc(var(--radius) + 8px);
-
   --radius-3xl: calc(var(--radius) + 12px);
-
   --radius-4xl: calc(var(--radius) + 16px);
+  --radius-card: var(--card-radius);
 
+  /* Shadows */
+  --shadow-soft: var(--soft-shadow);
+  --shadow-pop: var(--pop-shadow);
+
+  /* Portal / admin semantic colours */
+  --color-brand: var(--brand);
+  --color-brand-dark: var(--brand-dark);
+  --color-brand-darker: var(--brand-darker);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-ink: var(--brand-ink);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-hover: var(--hover);
+  --color-glass: var(--glass);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-violet: var(--violet);
+  --color-violet-soft: var(--violet-soft);
+
+  /* Shared red accent: accent-red for text and buttons, dot-red only for small dots/badges */
+  --color-accent-red: var(--accent-red);
+  --color-accent-red-dark: var(--accent-red-dark);
+  --color-accent-red-soft: var(--accent-red-soft);
+  --color-dot-red: var(--dot-red);
+
+  /* Landing palette (landing page only) */
+  --color-landing-brand: var(--landing-brand);
+  --color-landing-logo: var(--landing-logo);
+  --color-landing-tint: var(--landing-tint);
+  --color-landing-light: var(--landing-light);
+
+  /* shadcn tokens (mapped onto the brand below) */
   --color-background: var(--background);
-
   --color-foreground: var(--foreground);
-
   --color-card: var(--card);
-
   --color-card-foreground: var(--card-foreground);
-
   --color-popover: var(--popover);
-
   --color-popover-foreground: var(--popover-foreground);
-
   --color-primary: var(--primary);
-
   --color-primary-foreground: var(--primary-foreground);
-
   --color-secondary: var(--secondary);
-
   --color-secondary-foreground: var(--secondary-foreground);
-
   --color-muted: var(--muted);
-
   --color-muted-foreground: var(--muted-foreground);
-
   --color-accent: var(--accent);
-
   --color-accent-foreground: var(--accent-foreground);
-
   --color-destructive: var(--destructive);
-
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
-
   --color-input: var(--input);
-
   --color-ring: var(--ring);
-
   --color-chart-1: var(--chart-1);
-
   --color-chart-2: var(--chart-2);
-
   --color-chart-3: var(--chart-3);
-
   --color-chart-4: var(--chart-4);
-
   --color-chart-5: var(--chart-5);
-
   --color-sidebar: var(--sidebar);
-
   --color-sidebar-foreground: var(--sidebar-foreground);
-
   --color-sidebar-primary: var(--sidebar-primary);
-
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-
   --color-sidebar-accent: var(--sidebar-accent);
-
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-
   --color-sidebar-border: var(--sidebar-border);
-
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-:root {
+/* ==========================================================================
+   Light theme (default) — portal & admin palette
+   ========================================================================== */
+:root,
+[data-theme=light] {
+  color-scheme: light;
 
-  --radius: 0.625rem;
+  --radius: 0.75rem;
+  --card-radius: 18px;
+  --soft-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 16px rgba(15, 23, 42, .05);
+  --pop-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 24px 60px -24px rgba(15, 23, 42, .18);
 
-  /* Light Theme - Blue & White */
-  --theme-primary: #51A8B1;
-  --theme-primary-dark: #3b8f97;
-  --theme-primary-light: #6bc4cd;
+  --brand: #1a5c63;
+  --brand-dark: #134a50;
+  --brand-darker: #0f3a3f;
+  --brand-soft: #e6f0f1;
+  --brand-ink: #134a50; /* brand-coloured text on light surfaces */
 
-  --background: oklch(1 0 0);
+  --bg: #f7f9f9;
+  --surface: #ffffff;
+  --surface-2: #f7fafa;
+  --ink: #0f172a;
+  --ink-2: #475569;
+  --ink-3: #94a3b8;
+  --line: #e7ebf3;
+  --line-2: #f1f4f9;
+  --hover: #f2f7f8;
+  --glass: rgba(255, 255, 255, .85);
 
-  --foreground: oklch(0.145 0 0);
+  --accent-red: #c81e1e;
+  --accent-red-dark: #a81818;
+  --accent-red-soft: #fbeaea;
+  --dot-red: #e61b1b;
+  --warn: #d97706;
 
-  --card: oklch(1 0 0);
+  --landing-brand: #2f9399;
+  --landing-logo: #1f6b87;
+  --landing-tint: #f2f8f8;
+  --landing-light: #a9dcdf;
+  --warn-soft: #fffbeb;
+  --violet: #7c3aed;
+  --violet-soft: #f5f3ff;
 
-  --card-foreground: oklch(0.145 0 0);
+  /* shadcn mapping */
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--brand);
+  --primary-foreground: #ffffff;
+  --secondary: var(--brand-soft);
+  --secondary-foreground: var(--brand-dark);
+  --muted: var(--line-2);
+  --muted-foreground: var(--ink-2);
+  --accent: var(--hover);
+  --accent-foreground: var(--ink);
+  --destructive: var(--accent-red);
+  --destructive-foreground: #ffffff;
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--brand);
 
-  --popover: oklch(1 0 0);
+  --chart-1: #1a5c63;
+  --chart-2: #2f9399;
+  --chart-3: #a9dcdf;
+  --chart-4: #d97706;
+  --chart-5: #c81e1e;
 
-  --popover-foreground: oklch(0.145 0 0);
-
-  --primary: oklch(0.205 0 0);
-
-  --primary-foreground: oklch(0.985 0 0);
-
-  --secondary: oklch(0.97 0 0);
-
-  --secondary-foreground: oklch(0.205 0 0);
-
-  --muted: oklch(0.97 0 0);
-
-  --muted-foreground: oklch(0.556 0 0);
-
-  --accent: oklch(0.97 0 0);
-
-  --accent-foreground: oklch(0.205 0 0);
-
-  --destructive: oklch(0.577 0.245 27.325);
-
-  --border: oklch(0.922 0 0);
-
-  --input: oklch(0.922 0 0);
-
-  --ring: oklch(0.708 0 0);
-
-  --chart-1: oklch(0.646 0.222 41.116);
-
-  --chart-2: oklch(0.6 0.118 184.704);
-
-  --chart-3: oklch(0.398 0.07 227.392);
-
-  --chart-4: oklch(0.828 0.189 84.429);
-
-  --chart-5: oklch(0.769 0.188 70.08);
-
-  --sidebar: oklch(0.985 0 0);
-
-  --sidebar-foreground: oklch(0.145 0 0);
-
-  --sidebar-primary: oklch(0.205 0 0);
-
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-
-  --sidebar-accent: oklch(0.97 0 0);
-
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-
-  --sidebar-border: oklch(0.922 0 0);
-
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--ink-2);
+  --sidebar-primary: var(--brand);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--brand-soft);
+  --sidebar-accent-foreground: var(--brand-dark);
+  --sidebar-border: var(--line);
+  --sidebar-ring: var(--brand);
 }
 
-.dark {
+/* ==========================================================================
+   Dark theme — admin console dark palette (dashboard only)
+   ========================================================================== */
+[data-theme=dark] {
+  color-scheme: dark;
 
-  --background: oklch(0.145 0 0);
+  --soft-shadow: 0 1px 2px rgba(0, 0, 0, .3);
+  --pop-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 24px 60px -24px rgba(0, 0, 0, .6);
 
-  --foreground: oklch(0.985 0 0);
+  --brand-soft: #12363a;
+  --brand-ink: #5fb8bf;
 
-  /* Dark Theme - Black & White */
-  --theme-primary: #ffffff;
-  --theme-primary-dark: #e5e7eb;
-  --theme-primary-light: #f9fafb;
+  --bg: #081112;
+  --surface: #0f1b1d;
+  --surface-2: #0c1719;
+  --ink: #e7f1eb;
+  --ink-2: #a6bcb0;
+  --ink-3: #6c8578;
+  --line: #1d2e30;
+  --line-2: #152426;
+  --hover: #132426;
+  --glass: rgba(15, 26, 28, .8);
 
-  --card: oklch(0.205 0 0);
+  --accent-red: #ff6b6b;
+  --accent-red-dark: #e05555;
+  --accent-red-soft: #2a0d0d;
+  --warn-soft: #2b220c;
+  --violet: #5fb8bf;
+  --violet-soft: #12363a;
 
-  --card-foreground: oklch(0.985 0 0);
+  --secondary-foreground: var(--brand-ink);
+  --destructive: #c81e1e;
+  --ring: var(--brand-ink);
 
-  --popover: oklch(0.205 0 0);
+  --chart-3: #5fb8bf;
 
-  --popover-foreground: oklch(0.985 0 0);
-
-  --primary: oklch(0.922 0 0);
-
-  --primary-foreground: oklch(0.205 0 0);
-
-  --secondary: oklch(0.269 0 0);
-
-  --secondary-foreground: oklch(0.985 0 0);
-
-  --muted: oklch(0.269 0 0);
-
-  --muted-foreground: oklch(0.708 0 0);
-
-  --accent: oklch(0.269 0 0);
-
-  --accent-foreground: oklch(0.985 0 0);
-
-  --destructive: oklch(0.704 0.191 22.216);
-
-  --border: oklch(1 0 0 / 10%);
-
-  --input: oklch(1 0 0 / 15%);
-
-  --ring: oklch(0.556 0 0);
-
-  --chart-1: oklch(0.488 0.243 264.376);
-
-  --chart-2: oklch(0.696 0.17 162.48);
-
-  --chart-3: oklch(0.769 0.188 70.08);
-
-  --chart-4: oklch(0.627 0.265 303.9);
-
-  --chart-5: oklch(0.645 0.246 16.439);
-
-  --sidebar: oklch(0.205 0 0);
-
-  --sidebar-foreground: oklch(0.985 0 0);
-
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-
-  --sidebar-accent: oklch(0.269 0 0);
-
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-}
-@theme {
-  --font-montserrat: "Montserrat", sans-serif; 
-}
-*{
-  font-family: var(--font-montserrat);}
-/* System Theme - Green & White */
-.theme-system {
-  --theme-primary: #10b981;
-  --theme-primary-dark: #059669;
-  --theme-primary-light: #34d399;
-  
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --muted: oklch(0.98 0.02 160);
-  --muted-foreground: oklch(0.556 0 0);
-  --border: oklch(0.94 0.02 160);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.66 0.17 160);
+  --sidebar-accent-foreground: var(--brand-ink);
+  --sidebar-ring: var(--brand-ink);
 }
 
-/* Theme-aware utility classes */
-.bg-theme-primary {
-  background-color: var(--theme-primary);
+/* ==========================================================================
+   Landing surface — switches the primary colour to the landing teal
+   ========================================================================== */
+[data-surface=landing] {
+  --primary: #2f9399;
+  --ring: #1f6b87;
+  --background: #ffffff;
+  --foreground: #1a1a1a;
 }
 
-.bg-theme-primary-dark {
-  background-color: var(--theme-primary-dark);
+/* Smooth in-page anchor scrolling on the landing page only (sticky header offset) */
+html:has([data-surface=landing]) {
+  scroll-behavior: smooth;
+  scroll-padding-top: 96px;
 }
-
-.text-theme-primary {
-  color: var(--theme-primary);
-}
-
-.border-theme-primary {
-  border-color: var(--theme-primary);
-}
-
-.hover\:bg-theme-primary-dark:hover {
-  background-color: var(--theme-primary-dark);
-}
-
-
-/* Light Theme Overrides */
-.theme-light {
-  --theme-primary: #51A8B1;
-  --theme-primary-dark: #3b8f97;
-  --theme-primary-light: #6bc4cd;
-}
-
-/* Dark Theme Overrides */
-.theme-dark {
-  --theme-primary: #ffffff;
-  --theme-primary-dark: #e5e7eb;
-  --theme-primary-light: #f9fafb;
-  
-  --background: oklch(0.04 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.1 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.15 0 0);
-  --border: oklch(0.25 0 0);
+@media (prefers-reduced-motion: reduce) {
+  html:has([data-surface=landing]) {
+    scroll-behavior: auto;
+  }
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    @apply font-sans;
+  }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
   }
 }
-.input-field{
-  @apply w-full px-4 py-2 border border-gray-300 mb-5 placeholder:text-gray-300 rounded-md focus:outline-none focus:ring-2 focus:border-transparent;
+
+/* ==========================================================================
+   Legacy helpers still used by older screens (restyled with tokens)
+   ========================================================================== */
+.input-field {
+  @apply w-full h-12 px-3.5 mb-5 rounded-xl border-[1.5px] border-line bg-surface text-ink placeholder:text-ink-3 outline-none transition focus:border-brand focus:ring-[3px] focus:ring-brand/15;
 }
-.login-button{
-  @apply w-full mt-4 bg-[#51A8B1] text-white text-base font-semibold hover:border-2 hover:border-[#51A8B1] hover:bg-teal-600 hover:text-white py-2 rounded-md;
+.login-button {
+  @apply w-full mt-4 h-[46px] rounded-xl bg-primary text-primary-foreground text-base font-bold transition hover:bg-brand-dark;
+}
+.error-message {
+  @apply text-accent-red text-sm mt-0;
 }
 
-.error-message{
-  @apply text-red-500 text-sm mt-0;
+/* Chevron for the native <Select> */
+.select-chevron {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2394a3b8' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-size: 16px;
+  background-position: right 14px center;
+  background-repeat: no-repeat;
+}
+
+/* Brand stripe used on auth cards and panels */
+.brand-stripe {
+  background: linear-gradient(90deg, var(--brand) 0 70%, var(--accent-red) 70% 100%);
 }
 
 /* Smooth fade-in animation for route transitions */
@@ -364,33 +311,27 @@ body {
 
 /* Print styles */
 @media print {
-  /* Hide non-printable elements */
   .no-print {
     display: none !important;
   }
 
-  /* Reset page margins */
   @page {
     margin: 1cm;
   }
 
-  /* Ensure proper page breaks */
   .print-section {
     page-break-inside: avoid;
   }
 
-  /* Force color printing */
   * {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
 
-  /* Remove shadows and transitions for print */
   .printable-content {
     box-shadow: none !important;
   }
 
-  /* Ensure backgrounds print */
   body {
     background: white;
   }

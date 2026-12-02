@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useCallback, useState } from "react";
+import { AlertCircle, CheckCircle2, Info } from "lucide-react";
 
 type ToastType = "success" | "error" | "info";
 
@@ -33,25 +34,39 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastContext.Provider value={{ showToast }}>
       {children}
 
-      <div className="fixed top-5 right-5 z-50 space-y-3">
-        {toasts.map((t) => (
-          <div
-            key={t.id}
-            className={`w-80 rounded-lg p-4 shadow-lg text-white
-              ${
-                t.type === "success"
-                  ? "bg-green-600"
-                  : t.type === "error"
-                  ? "bg-red-600"
-                  : "bg-blue-600"
-              }`}
-          >
-            <p className="font-semibold">{t.title}</p>
-            {t.description && (
-              <p className="text-sm opacity-90">{t.description}</p>
-            )}
-          </div>
-        ))}
+      <div
+        className="fixed top-5 right-5 z-[60] space-y-3"
+        role="status"
+        aria-live="polite"
+      >
+        {toasts.map((t) => {
+          const Icon = t.type === "success" ? CheckCircle2 : t.type === "error" ? AlertCircle : Info;
+          return (
+            <div
+              key={t.id}
+              className="relative flex w-80 gap-3 overflow-hidden rounded-2xl border border-line bg-surface p-4 pl-5 text-ink shadow-pop animate-slideUp"
+            >
+              <span
+                aria-hidden
+                className={`absolute inset-y-0 left-0 w-1 ${
+                  t.type === "error" ? "bg-accent-red" : "bg-brand"
+                }`}
+              />
+              <Icon
+                aria-hidden
+                className={`mt-0.5 size-5 shrink-0 ${
+                  t.type === "error" ? "text-accent-red" : "text-brand-ink"
+                }`}
+              />
+              <div className="min-w-0">
+                <p className="font-bold">{t.title}</p>
+                {t.description && (
+                  <p className="mt-0.5 text-sm text-ink-2">{t.description}</p>
+                )}
+              </div>
+            </div>
+          );
+        })}
       </div>
     </ToastContext.Provider>
   );

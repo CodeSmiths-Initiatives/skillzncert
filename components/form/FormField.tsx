@@ -1,3 +1,5 @@
+import { AlertCircle, Check } from "lucide-react";
+
 type Props = {
   label: string;
   error?: string;
@@ -5,32 +7,31 @@ type Props = {
   children: React.ReactNode;
 };
 
+/**
+ * Label + control + message. Sets data-state on a named group so the
+ * Input/Select/Textarea inside pick up the error/success border.
+ */
 export function FormField({ label, error, success, children }: Props) {
-  return (
-    <div className="space-y-1">
-      <label className="text-sm font-medium text-gray-700">{label}</label>
+  const state = error ? "error" : success ? "success" : undefined;
 
-      <div
-        className={`rounded-md transition
-          ${
-            error
-              ? "ring-1 ring-red-500"
-              : success
-              ? "ring-1 ring-green-500"
-              : "ring-1 ring-gray-300"
-          }`}
-      >
-        {children}
-      </div>
+  return (
+    <div className="group/field flex flex-col gap-[7px]" data-state={state}>
+      <label className="text-[12.5px] font-semibold text-ink-2">{label}</label>
+
+      {children}
 
       {error && (
-        <p className="text-xs text-red-600 flex items-center gap-1">
-          ⚠ {error}
+        <p className="flex items-center gap-1 text-xs font-medium text-accent-red" role="alert">
+          <AlertCircle aria-hidden className="size-3.5" />
+          {error}
         </p>
       )}
 
       {!error && success && (
-        <p className="text-xs text-green-600">Looks good ✓</p>
+        <p className="flex items-center gap-1 text-xs font-medium text-brand-ink">
+          <Check aria-hidden className="size-3.5" />
+          Looks good
+        </p>
       )}
     </div>
   );

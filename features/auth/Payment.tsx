@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { GoDotFill } from "react-icons/go";
 import { motion, AnimatePresence } from "framer-motion";
@@ -12,11 +12,15 @@ import {
 } from "@/lib/payment-plans";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/toast/ToastContext";
+import type { PlanCategory, PlanTier } from "@/lib/plan-intent";
 
 type Plan = PaymentPlanConfig;
 
 type Props = {
   userEmail: string;
+  /** Preselects the tab/plan chosen on the landing page (?category=&plan=). */
+  initialCategory?: PlanCategory;
+  initialPlan?: PlanTier;
 };
 
 const TABS = [
@@ -25,17 +29,31 @@ const TABS = [
   { label: "Post Secondary Payment Plan", plans: POST_SECONDARY_PAYMENT_PLANS },
 ];
 
-export default function PaymentPage({ userEmail }: Props) {
-  const [activeTab, setActiveTab] = useState(0);
+const CATEGORY_TAB_INDEX: Record<PlanCategory, number> = {
+  online: 0,
+  siwes: 1,
+  "post-secondary": 2,
+};
+
+export default function PaymentPage({ userEmail, initialCategory, initialPlan }: Props) {
+  const initialTab = initialCategory ? CATEGORY_TAB_INDEX[initialCategory] : 0;
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [selectedPlan, setSelectedPlan] = useState<Plan>(
-    Object.values(TABS[0].plans)[0],
+    (initialPlan && TABS[initialTab].plans[initialPlan]) ||
+      Object.values(TABS[initialTab].plans)[0],
   );
+  const isFirstTabRender = useRef(true);
   const [isLoading, setIsLoading] = useState(false);
   const [initializePayment, setInitializePayment] = useState<any>(null);
   const router = useRouter();
 
   // Update selected plan when tab changes
   useEffect(() => {
+    // Keep the preselected plan on first render; reset only when the user switches tabs
+    if (isFirstTabRender.current) {
+      isFirstTabRender.current = false;
+      return;
+    }
     const firstPlanInTab = Object.values(TABS[activeTab].plans)[0];
     setSelectedPlan(firstPlanInTab);
   }, [activeTab]);

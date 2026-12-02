@@ -23,10 +23,6 @@ export function proxy(req: NextRequest) {
     pathname === route || pathname.startsWith(`${route}/`)
   );
 
-  console.log(" [MIDDLEWARE] Auth Token:", authToken );
-  console.log(" [MIDDLEWARE] Pathname:", pathname );
-  console.log(" [MIDDLEWARE] isPublic:", isPublic );
-  
 
   /**
    * 🔐 CASE 0:

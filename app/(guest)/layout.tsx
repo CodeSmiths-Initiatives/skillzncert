@@ -1,5 +1,4 @@
-import Footer from "@/components/Footer";
-import Navbar from "@/components/Navbar";
+import { LightScope } from "@/components/theme/LightScope";
 import React from "react";
 
 export default function GuestLayout({
@@ -7,11 +6,5 @@ export default function GuestLayout({
 }: {
 	children: React.ReactNode;
 }) {
-	return (
-		<>
-			<Navbar />
-			<main>{children}</main>
-			<Footer />
-		</>
-	);
+	return <LightScope surface="landing">{children}</LightScope>;
 }

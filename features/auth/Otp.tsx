@@ -2,7 +2,6 @@
 
 import { useSearchParams, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { AuthLayout } from "@/components/layout/AuthLayout";
 import { FormField } from "@/components/form/FormField";
 import { PasswordInput } from "@/components/form/PasswordInput";
 import { Button } from "@/components/ui/button";
@@ -96,7 +95,7 @@ export default function ResetPassword() {
   });
 
   return (
-    <AuthLayout imageSrc="/static/images/auth_image.png">
+    <>
       {/* HEADER */}
       <div className="text-center mb-6">
         <Image
@@ -155,6 +154,6 @@ export default function ResetPassword() {
           {isPending ? "Resetting..." : "Reset Password"}
         </Button>
       </form>
-    </AuthLayout>
+    </>
   );
 }

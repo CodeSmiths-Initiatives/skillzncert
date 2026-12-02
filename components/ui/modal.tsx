@@ -84,7 +84,7 @@ export function Modal({
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0a1a1c]/55 backdrop-blur-sm animate-fadeIn"
       onClick={handleBackdropClick}
       role="dialog"
       aria-modal="true"
@@ -92,16 +92,16 @@ export function Modal({
     >
       <div
         ref={modalRef}
-        className={`relative w-full ${sizeClasses[size]} bg-white rounded-2xl shadow-2xl max-h-[90vh] flex flex-col animate-slideUp`}
+        className={`relative w-full ${sizeClasses[size]} bg-surface text-ink border border-line rounded-[20px] shadow-pop max-h-[90vh] flex flex-col animate-slideUp`}
         tabIndex={-1}
       >
         {/* Header */}
         {(title || showCloseButton) && (
-          <div className={`flex items-center justify-between px-6 py-4 border-b rounded-t-2xl ${headerClassName || "border-gray-200"}`}>
+          <div className={`flex items-center justify-between px-6 py-4 border-b rounded-t-[20px] ${headerClassName || "border-line"}`}>
             {title && (
               <h2
                 id="modal-title"
-                className={titleClassName || "text-2xl font-bold text-gray-900"}
+                className={titleClassName || "text-xl font-bold tracking-tight text-ink"}
               >
                 {title}
               </h2>
@@ -109,11 +109,11 @@ export function Modal({
             {showCloseButton && (
               <button
                 onClick={onClose}
-                className={`p-2 rounded-lg transition-colors ${headerClassName ? "hover:bg-white/10" : "hover:bg-gray-100"}`}
+                className={`p-2 rounded-lg transition-colors ${headerClassName ? "hover:bg-white/10" : "hover:bg-hover"}`}
                 aria-label="Close modal"
                 suppressHydrationWarning
               >
-                <X className={`h-5 w-5 ${headerClassName ? "text-white" : "text-gray-500"}`} />
+                <X className={`h-5 w-5 ${headerClassName ? "text-white" : "text-ink-3"}`} />
               </button>
             )}
           </div>

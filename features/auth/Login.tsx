@@ -1,6 +1,5 @@
 "use client";
 
-import { AuthLayout } from "@/components/layout/AuthLayout";
 import { FormField } from "@/components/form/FormField";
 import { PasswordInput } from "@/components/form/PasswordInput";
 import { useToast } from "@/components/toast/ToastContext";
@@ -8,12 +7,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { parsePlanIntent, withPlanIntent } from "@/lib/plan-intent";
 import { useState, useTransition } from "react";
 import { loginAction } from "@/actions/auth/login.actions";
 
 export default function Login() {
 	const router = useRouter();
+	// Plan picked on the landing page (?plan=&category=), carried on to the plan step
+	const planIntent = parsePlanIntent(useSearchParams());
 	const { showToast } = useToast();
 	const [isPending, startTransition] = useTransition();
 
@@ -87,7 +89,7 @@ export default function Login() {
 			if (result.user?.id === 1) {
 				router.push("/dashboard");
 			} else {
-				router.push("/applicationLanding");
+				router.push(withPlanIntent("/applicationLanding", planIntent));
 			}
 		});
 	};
@@ -100,7 +102,7 @@ export default function Login() {
 	});
 
 	return (
-		<AuthLayout imageSrc="/static/images/loginPage.jpg" imageAlt="Login">
+		<>
 			{/* HEADER */}
 			<div className="text-center mb-6">
 				<Image
@@ -157,7 +159,7 @@ export default function Login() {
 			{/* FOOTER */}
 			<p className="text-center text-sm mt-4">
 				New here?{" "}
-				<Link href="/register" className="text-teal-500 font-medium">
+				<Link href={withPlanIntent("/register", planIntent)} className="text-teal-500 font-medium">
 					Create an account
 				</Link>
 			</p>
@@ -166,6 +168,6 @@ export default function Login() {
 				<p className="border-r pr-3">Terms of use</p>
 				<p>Privacy policy</p>
 			</div>
-		</AuthLayout>
+		</>
 	);
 }

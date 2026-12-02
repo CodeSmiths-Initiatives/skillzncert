@@ -1,6 +1,10 @@
-import { redirect } from "next/navigation";
+import { notFound } from "next/navigation";
+import { ProfileSection } from "@/features/dashboard/ProfileSection";
+import { requireDashboardUser } from "@/lib/auth/dashboard-user";
 
-export default function ProfilePage() {
-  // Redirect to main dashboard - profile is accessed via sidebar navigation
-  redirect("/dashboard");
+export default async function DashboardProfilePage() {
+  const { admin } = await requireDashboardUser();
+  if (admin) notFound();
+
+  return <ProfileSection />;
 }

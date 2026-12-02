@@ -2,15 +2,25 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+/** Shared field styling (input, select, textarea) from the portal design's .ctl controls. */
+export const fieldBase = cn(
+  "w-full min-w-0 rounded-xl border-[1.5px] border-line bg-surface px-3.5 text-[15px] text-ink outline-none transition-[color,border-color,box-shadow] md:text-sm",
+  "placeholder:text-ink-3 selection:bg-primary selection:text-primary-foreground",
+  "focus-visible:border-brand focus-visible:ring-[3px] focus-visible:ring-brand/15",
+  "disabled:cursor-not-allowed disabled:bg-surface-2 disabled:opacity-60",
+  "aria-invalid:border-accent-red aria-invalid:ring-accent-red/15",
+  // State set by <FormField> (group/field data-state="error" | "success")
+  "group-data-[state=error]/field:border-accent-red group-data-[state=success]/field:border-brand"
+)
+
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   return (
     <input
       type={type}
       data-slot="input"
       className={cn(
-        "file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 border-input h-9 w-full min-w-0 rounded-md border bg-transparent px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
-        "focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]",
-        "aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
+        fieldBase,
+        "h-12 file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-ink",
         className
       )}
       {...props}

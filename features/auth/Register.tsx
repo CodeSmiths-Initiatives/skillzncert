@@ -3,18 +3,20 @@
 import { signupAction } from "@/actions/auth/signup.actions";
 import { FormField } from "@/components/form/FormField";
 import { PasswordInput } from "@/components/form/PasswordInput";
-import { AuthLayout } from "@/components/layout/AuthLayout";
 import { useToast } from "@/components/toast/ToastContext";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { parsePlanIntent, withPlanIntent } from "@/lib/plan-intent";
 import { useState, useTransition } from "react";
 
 export default function Register() {
 	const router = useRouter();
+	// Plan picked on the landing page (?plan=&category=), carried on to the plan step
+	const planIntent = parsePlanIntent(useSearchParams());
 	const { showToast } = useToast();
 
 	const [isPending, startTransition] = useTransition();
@@ -89,7 +91,7 @@ export default function Register() {
 				description: "You can now log in.",
 			});
 
-			router.push("/login");
+			router.push(withPlanIntent("/login", planIntent));
 		});
 	};
 
@@ -100,7 +102,7 @@ export default function Register() {
 	});
 
 	return (
-		<AuthLayout imageSrc="/static/images/loginPage.jpg" imageAlt="Register">
+		<>
 			<div className="text-center mb-6">
 				<Image
 					src="/static/images/logo1.svg"
@@ -175,10 +177,10 @@ export default function Register() {
 
 			<p className="text-center text-sm mt-4">
 				Already have an account?{" "}
-				<Link href="/login" className="text-teal-500 font-medium">
+				<Link href={withPlanIntent("/login", planIntent)} className="text-teal-500 font-medium">
 					Login here
 				</Link>
 			</p>
-		</AuthLayout>
+		</>
 	);
 }

@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Steps } from "@/components/ui/step";
+import { withPlanIntent, type PlanIntent } from "@/lib/plan-intent";
 
 /* ---------- Types ---------- */
 
@@ -16,6 +17,8 @@ type EnrollmentStatus = {
 type Props = {
   userName: string;
   enrollmentStatus: EnrollmentStatus;
+  /** Plan picked on the landing page, passed on to onboarding/payment. */
+  planIntent?: PlanIntent;
 };
 
 /* ---------- Component ---------- */
@@ -23,6 +26,7 @@ type Props = {
 export default function ApplicationLanding({
   userName,
   enrollmentStatus,
+  planIntent = {},
 }: Props) {
   const router = useRouter();
 
@@ -60,10 +64,10 @@ export default function ApplicationLanding({
       ? "Go to Dashboard"
       : "Start Application",
     path: showPayment
-      ? "/payment"
+      ? withPlanIntent("/payment", planIntent)
       : showDashboard
       ? "/dashboard"
-      : "/onboarding",
+      : withPlanIntent("/onboarding", planIntent),
   };
 
   /* ------------------------------------------------

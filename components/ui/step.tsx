@@ -8,13 +8,13 @@ function Steps({
   status: "done" | "pending";
 }) {
   return (
-    <li className="flex items-center justify-between border-b pb-2">
+    <li className="flex items-center justify-between border-b border-line pb-2 text-ink">
       <span>{label}</span>
       <span
         className={
           status === "done"
-            ? "text-green-600 font-semibold"
-            : "text-red-500 font-semibold"
+            ? "font-semibold text-brand-ink"
+            : "font-semibold text-accent-red"
         }
       >
         {step}
