@@ -6,7 +6,7 @@
 export type AuthErrorContext = "login" | "signup" | "forgot" | "reset";
 
 const KNOWN: [RegExp, string][] = [
-  [/invalid identifier or password/i, "That email and password don't match our records. Check them and try again."],
+  [/invalid identifier or password/i, "Those login details don't match our records. Check your email or username and password, then try again."],
   [/not confirmed/i, "Please confirm your email address first. Check your inbox for the confirmation link."],
   [/blocked/i, "This account has been blocked. Please contact support for help."],
   [

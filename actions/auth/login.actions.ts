@@ -11,7 +11,7 @@ export async function loginAction(data: {
   if (!data.email || !data.password) {
     return {
       success: false,
-      message: "Enter your email address and password.",
+      message: "Enter your email or username and password.",
     };
   }
 

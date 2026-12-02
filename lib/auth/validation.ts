@@ -8,6 +8,7 @@ export const PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&_]).{
 
 export const MESSAGES = {
   emailRequired: "Enter your email address.",
+  identifierRequired: "Enter your email or username.",
   emailInvalid: "Enter a valid email address, like name@example.com.",
   passwordRequired: "Enter your password.",
   username:

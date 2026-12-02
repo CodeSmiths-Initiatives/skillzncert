@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Lock, Mail } from "lucide-react";
+import { ArrowRight, Lock, User } from "lucide-react";
 import { loginAction } from "@/actions/auth/login.actions";
 import { AuthField } from "@/components/form/AuthField";
 import { FormAlert } from "@/components/form/FormAlert";
@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { authHref } from "@/lib/auth/auth-links";
 import { isAdmin } from "@/lib/auth/roles";
 import { safeNextPath } from "@/lib/auth/safe-next";
-import { MESSAGES, hasErrors, validateEmail, type FieldErrors } from "@/lib/auth/validation";
+import { MESSAGES, hasErrors, type FieldErrors } from "@/lib/auth/validation";
 import { withPlanIntent, type PlanIntent } from "@/lib/plan-intent";
 import { AuthHeading, AuthTabs } from "./AuthHeading";
 
@@ -35,7 +35,8 @@ export default function Login({ planIntent, next }: Props) {
 	const [formError, setFormError] = useState<string | null>(null);
 
 	const errors: FieldErrors<Field> = {
-		email: validateEmail(form.email),
+		// Email or username: Strapi /api/auth/local accepts either as `identifier`
+		email: form.email.trim() ? undefined : MESSAGES.identifierRequired,
 		password: form.password ? undefined : MESSAGES.passwordRequired,
 	};
 	const show = (f: Field) => (touched[f] ? errors[f] : undefined);
@@ -88,10 +89,10 @@ export default function Login({ planIntent, next }: Props) {
 				{formError && <FormAlert>{formError}</FormAlert>}
 
 				<AuthField
-					label="Email address"
-					icon={Mail}
-					type="email"
-					autoComplete="email"
+					label="Email or username"
+					icon={User}
+					type="text"
+					autoComplete="username"
 					autoCapitalize="none"
 					spellCheck={false}
 					error={show("email")}

@@ -354,6 +354,32 @@ export async function submitEnrollment(formData: FormData, token: string) {
       referralCode: (formData.get("data[referralCode]") as string) || undefined,
     };
 
+    // New-feature fields (only present when NEXT_PUBLIC_ENABLE_NEW_FEATURES=true; see
+    // BACKEND_TODO.md). With the flag off none of these keys are in formData, so the
+    // payload below is unchanged.
+    const extra: Record<string, unknown> = {};
+    for (const key of ["classMode", "preferredTime", "preferredDays", "preferredStartDate", "dateOfBirth"]) {
+      const value = formData.get(`data[${key}]`);
+      if (typeof value === "string" && value !== "") {
+        extra[key] = key === "preferredDays" ? value.split(",") : value;
+      }
+    }
+    const placementLetter = formData.get("files.placementLetter");
+    if (placementLetter instanceof File && placementLetter.size > 0) {
+      const letterForm = new FormData();
+      letterForm.append("files", placementLetter, placementLetter.name);
+      const letterRes = await fetch(`${process.env.STRAPI_URL}/api/upload`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: letterForm,
+      });
+      if (!letterRes.ok) {
+        return { success: false, message: "Failed to upload placement letter" };
+      }
+      extra.placementLetter = (await letterRes.json())[0]?.id;
+    }
+    if (Object.keys(extra).length) Object.assign(enrollmentData, extra);
+
     // Submit enrollment
     const res = await fetch(`${process.env.STRAPI_URL}/api/enrollments`, {
       method: "POST",
