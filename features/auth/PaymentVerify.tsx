@@ -1,448 +1,349 @@
 "use client";
 
-import { useEffect, useReducer, useRef } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
-import { motion } from "framer-motion";
-import { CheckCircle, XCircle, Loader2 } from "lucide-react";
-import { useToast } from "@/components/toast/ToastContext";
-import { markEnrollmentPaidAction } from "@/actions/enrollment/mark-paid.actions";
-import { createPaymentAction } from "@/actions/payment/create-payment.actions";
-import { createPaymentDuesBatchAction } from "@/actions/payment/payment-dues.actions";
-import { useBackNavigationGuard } from "@/lib/hooks/useBackNavigationGuard";
-import { storage } from "@/lib/storage";
-import { generatePaymentDues, hasInstallments } from "@/lib/utils/installment-calculator";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { AlertTriangle, CheckCircle2, Clock, Loader2, Printer, SearchX, WifiOff, XCircle } from "lucide-react";
+import { verifyPlanPaymentAction } from "@/actions/payment/checkout.actions";
+import { BrandMark } from "@/components/brand/BrandMark";
+import { Button } from "@/components/ui/button";
+import { site } from "@/lib/config/site";
+import { formatNairaFromKobo } from "@/lib/payments/pricing";
+import type { VerifyResult } from "@/lib/payments/types";
+import { cn } from "@/lib/utils";
 
-// Payment verification state machine - Senior Engineer Approach
-type PaymentState = {
-  status: "idle" | "processing" | "success" | "failed";
-  data: any;
-  error: string;
-  hasProcessed: boolean; // Prevents double processing
-};
+/**
+ * One verification per reference per page load. The module-level map is shared by
+ * React Strict Mode's double effects and any remount, so two calls can never race
+ * each other past the duplicate check. (The server also serialises per reference.)
+ */
+const verifications = new Map<string, Promise<VerifyResult>>();
 
-type PaymentAction =
-  | { type: "START_PROCESSING" }
-  | { type: "PROCESS_SUCCESS"; payload: any }
-  | { type: "PROCESS_FAILED"; payload: string }
-  | { type: "RESET" };
-
-const initialState: PaymentState = {
-  status: "idle",
-  data: null,
-  error: "",
-  hasProcessed: false,
-};
-
-function paymentReducer(
-  state: PaymentState,
-  action: PaymentAction,
-): PaymentState {
-  switch (action.type) {
-    case "START_PROCESSING":
-      return { ...state, status: "processing", hasProcessed: false };
-    case "PROCESS_SUCCESS":
-      // Only process if not already processed (prevents double execution)
-      if (state.hasProcessed) return state;
-      return {
-        ...state,
-        status: "success",
-        data: action.payload,
-        error: "",
-        hasProcessed: true,
-      };
-    case "PROCESS_FAILED":
-      // Only process if not already processed (prevents double execution)
-      if (state.hasProcessed) return state;
-      return {
-        ...state,
-        status: "failed",
-        data: null,
-        error: action.payload,
-        hasProcessed: true,
-      };
-    case "RESET":
-      return initialState;
-    default:
-      return state;
+function verifyOnce(reference: string, fresh = false): Promise<VerifyResult> {
+  if (fresh) verifications.delete(reference);
+  let job = verifications.get(reference);
+  if (!job) {
+    job = verifyPlanPaymentAction(reference).catch(
+      (): VerifyResult => ({ state: "network_error", reference })
+    );
+    verifications.set(reference, job);
   }
+  return job;
 }
 
-type Props = {
-  enrollmentDocumentId: string;
-  userId: number;
-  userEmail: string;
-};
+type Props = { reference: string | null; cancelled: boolean };
 
-export default function PaymentSuccessPage({ enrollmentDocumentId, userId, userEmail }: Props) {
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const { showToast } = useToast();
+function supportUrl(reference: string) {
+  const text = `Hello Skillz'n'Cert, I need help with my payment. Reference: ${reference}`;
+  return `${site.whatsapp.url}?text=${encodeURIComponent(text)}`;
+}
 
-  // Robust state management with reducer
-  const [state, dispatch] = useReducer(paymentReducer, initialState);
+function formatDateTime(iso: string) {
+  return new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
 
-  // Ref to prevent double processing due to React.StrictMode
-  const hasProcessedRef = useRef(false);
+export default function PaymentResult({ reference, cancelled }: Props) {
+  const [result, setResult] = useState<VerifyResult | null>(
+    reference ? null : { state: cancelled ? "failed" : "not_found", reference: "", cancelled }
+  );
+  const started = useRef(false);
 
-  const reference = searchParams.get("reference");
-  const status = searchParams.get("status");
-  const planId = searchParams.get("planId");
-  const planName = searchParams.get("planName");
-  const amount = searchParams.get("amount");
-  const currency = searchParams.get("currency");
-  const planDiscount = searchParams.get("planDiscount");
+  const run = useCallback(
+    (fresh: boolean) => {
+      if (!reference) return;
+      setResult(null);
+      verifyOnce(reference, fresh).then(setResult);
+    },
+    [reference]
+  );
 
   useEffect(() => {
-    const completedReference = sessionStorage.getItem("reference") || localStorage.getItem("reference");  
-
-    // Only redirect if BOTH reference exists AND matches (prevents null === null)
-    if (completedReference && reference && completedReference === reference) {
-      router.replace("/dashboard");
-      return;
-    }
-    // Prevent double processing due to React.StrictMode
-    if (hasProcessedRef.current) {
-      return;
-    }
-
-    hasProcessedRef.current = true;
-
-    // Reset state for new payment attempt
-    dispatch({ type: "RESET" });
-
-    // Start processing state
-    dispatch({ type: "START_PROCESSING" });
-
-    // Simulate processing delay (3 seconds)
-    const timeoutId = setTimeout(async () => {
-      // Check if payment failed
-      if (status === "failed" || !reference) {
-        const errorMessage =
-          status === "failed"
-            ? "Payment was declined or failed"
-            : "Payment reference not found";
-
-        // Dispatch failed action (reducer prevents double execution)
-        dispatch({ type: "PROCESS_FAILED", payload: errorMessage });
-
-        // Show toast (only once due to ref check)
-        showToast({
-          type: "error",
-          title: "Payment Failed",
-          description: "Your payment was declined or failed.",
-        });
-        return;
-      }
-
-      // Payment successful - use actual plan data from URL
-      const paymentData = {
-        reference: reference,
-        amount: amount ? parseInt(amount) : 500000,
-        currency: "NGN",
-        email: userEmail,
-        customer_code:
-          "CUS_" + Math.random().toString(36).substr(2, 9).toUpperCase(),
-        paidAt: new Date().toISOString(),
-        plan_id: planId || "basic",
-        plan_name: planName || "Basic Plan",
-      };
-
-      // Mark enrollment as paid
-      const markPaidResult = await markEnrollmentPaidAction({
-        documentId: enrollmentDocumentId,
-        isPaymentDone: true,
-      });
-
-      if (!markPaidResult.success) {
-        console.error("Failed to mark enrollment as paid:", markPaidResult.message);
-      }
-
-      // Add batch info to payment data if available
-      const paymentDataWithBatch = {
-        ...paymentData,
-        batchName: markPaidResult.batchName || "Pending",
-      };
-
-      // Dispatch success action with batch info
-      dispatch({ type: "PROCESS_SUCCESS", payload: paymentDataWithBatch });
-
-      // Create payment record in database
-      const currentDate = new Date();
-      
-      // Calculate plan expiry date based on plan type
-      const currentPlanId = planId || "gold";
-      const expiryDate = new Date(currentDate);
-      
-      switch (currentPlanId.toLowerCase()) {
-        case 'gold':
-          // 1 year from now
-          expiryDate.setFullYear(expiryDate.getFullYear() + 1);
-          break;
-        case 'silver':
-          // 6 months from now
-          expiryDate.setMonth(expiryDate.getMonth() + 6);
-          break;
-        case 'bronze':
-          // 3 months from now
-          expiryDate.setMonth(expiryDate.getMonth() + 3);
-          break;
-        default:
-          // Default to 1 year
-          expiryDate.setFullYear(expiryDate.getFullYear() + 1);
-      }
-      
-      // Calculate next payment due date based on installments
-      let nextPaymentDate = expiryDate; // Default to expiry date
-      
-      if (hasInstallments(currentPlanId)) {
-        // For plans with installments, next payment is based on interval
-        nextPaymentDate = new Date(currentDate);
-        
-        switch (currentPlanId.toLowerCase()) {
-          case 'silver':
-            // Next payment in 6 months
-            nextPaymentDate.setMonth(nextPaymentDate.getMonth() + 6);
-            break;
-          case 'bronze':
-            // Next payment in 3 months
-            nextPaymentDate.setMonth(nextPaymentDate.getMonth() + 3);
-            break;
-        }
-      }
-      
-      const paymentResult = await createPaymentAction({
-        userDocumentId: userId.toString(),
-        enrollmentDocumentId: enrollmentDocumentId,
-        paymentMode: "Online",
-        month: currentDate.toLocaleString('en-US', { month: 'long' }),
-        year: currentDate.getFullYear(),
-        amount: amount ? parseInt(amount) / 100 : 5000, // Convert from kobo to naira
-        emailAddress: userEmail,
-        paymentDate: currentDate.toISOString(),
-        reference: reference, // Add payment reference
-        planId: currentPlanId,
-        planName: planName || "Gold Plan",
-        planAmount: amount ? parseInt(amount) / 100 : 5000,
-        planDiscount: planDiscount ? parseInt(planDiscount) : 50,
-        expiryDate: expiryDate.toISOString(), // Add plan expiry date
-        nextPaymentDate: nextPaymentDate.toISOString(), // Next payment due date
-      });
-
-      if (!paymentResult.success) {
-        console.error("Failed to create payment record:", paymentResult.message);
-      }
-
-      // ============================================================
-      // INSTALLMENT PAYMENT DUES CREATION
-      // ============================================================
-      // For multi-installment plans (Silver: 2 payments, Bronze: 4 payments),
-      // automatically create payment due records for remaining installments
-      // ============================================================
-      
-      if (paymentResult.success && hasInstallments(currentPlanId)) {
-        console.log(`Creating payment dues for ${currentPlanId} plan installments...`);
-        
-        try {
-          // Generate payment due records (skip first installment as it's already paid)
-          const paymentDues = generatePaymentDues({
-            planId: currentPlanId,
-            userDocumentId: userId.toString(),
-            enrollmentDocumentId: enrollmentDocumentId,
-            parentPaymentDocumentId: paymentResult.data?.documentId,
-            emailAddress: userEmail,
-            startDate: currentDate,
-            skipFirstInstallment: true, // First payment already made
-          });
-
-          if (paymentDues.length > 0) {
-            const duesResult = await createPaymentDuesBatchAction(paymentDues);
-            
-            if (duesResult.success) {
-              console.log(
-                `✅ Successfully created ${paymentDues.length} payment dues for ${currentPlanId} plan`
-              );
-              console.log(`Plan: ${planName || currentPlanId}`);
-              console.log(`Total installments: ${paymentDues[0]?.totalInstallments || 0}`);
-              console.log(`Remaining payments: ${paymentDues.length}`);
-            } else {
-              console.error("❌ Failed to create payment dues:", duesResult.message);
-            }
-          }
-        } catch (dueError) {
-          // Don't fail the main payment flow if dues creation fails
-          console.error("Error creating payment dues:", dueError);
-        }
-      }
-
-      // Show toast (only once due to ref check)
-      showToast({
-        type: "success",
-        title: "Payment Successful",
-        description: "Your payment has been processed successfully.",
-      });
-
-      localStorage.setItem("reference", reference);
-      sessionStorage.setItem("reference", reference);
-    }, 3000);
-
-    // Return cleanup function
-    return () => {
-      clearTimeout(timeoutId);
-      // Reset ref when component unmounts
-      hasProcessedRef.current = false;
-    };
-  }, []); // Empty dependency array - runs only once on mount
-
-  const formatAmount = (amountInKobo: number) => {
-    return `₦${(amountInKobo / 100).toLocaleString()}`;
-  };
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
+    if (!reference || started.current) return;
+    started.current = true;
+    verifyOnce(reference).then(setResult);
+  }, [reference]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#0b3c42] via-[#1b6b73] to-[#51A8B1] flex items-center justify-center px-4">
-      <motion.div
-        initial={{ opacity: 0, y: 30 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.7, ease: "easeOut" }}
-        className="max-w-md w-full"
-      >
-        <div className="bg-white rounded-3xl shadow-2xl p-8 text-center">
-          {/* Status Icon */}
-          <div className="mb-6">
-            {state.status === "processing" && (
-              <Loader2 className="w-16 h-16 text-[#51A8B1] animate-spin mx-auto" />
-            )}
-            {state.status === "success" && (
-              <CheckCircle className="w-16 h-16 text-green-500 mx-auto" />
-            )}
-            {state.status === "failed" && (
-              <XCircle className="w-16 h-16 text-red-500 mx-auto" />
-            )}
-          </div>
-
-          {/* Title */}
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">
-            {state.status === "processing" && "Processing Payment..."}
-            {state.status === "success" && "Payment Successful!"}
-            {state.status === "failed" && "Payment Failed"}
-          </h1>
-
-          {/* Subtitle */}
-          <p className="text-gray-600 mb-6">
-            {state.status === "processing" &&
-              "Please wait while we process your payment."}
-            {state.status === "success" &&
-              "Your payment has been processed successfully."}
-            {state.status === "failed" &&
-              "We could not process your payment. Please try again or contact support."}
-          </p>
-
-          {/* Error Message */}
-          {state.status === "failed" && state.error && (
-            <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-6">
-              <p className="text-red-600 text-sm">{state.error}</p>
-            </div>
-          )}
-
-          {/* Payment Details */}
-          {state.status === "success" && state.data && (
-            <div className="bg-gray-50 rounded-xl p-4 mb-6 text-left">
-              <h3 className="font-semibold text-gray-900 mb-3">
-                Payment Details
-              </h3>
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Reference:</span>
-                  <span className="font-mono text-gray-900">
-                    {state.data.reference}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Amount:</span>
-                  <span className="font-semibold text-[#51A8B1]">
-                    {formatAmount(state.data.amount)}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Currency:</span>
-                  <span className="text-gray-900">{state.data.currency}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Date:</span>
-                  <span className="text-gray-900">
-                    {formatDate(state.data.paidAt)}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Customer:</span>
-                  <span className="text-gray-900">
-                    {state.data.email}
-                  </span>
-                </div>
-                {state.data.batchName && (
-                  <div className="flex justify-between pt-2 border-t border-gray-200">
-                    <span className="text-gray-600">Assigned Batch:</span>
-                    <span className="font-semibold text-[#51A8B1]">
-                      {state.data.batchName}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Action Buttons */}
-          <div className="space-y-3">
-            {state.status === "success" && (
-              <button
-                onClick={() => router.replace("/dashboard")}
-                className="block w-full bg-[#51A8B1] hover:bg-teal-600 text-white font-semibold py-3 px-6 rounded-xl transition"
-              >
-                Go to Dashboard
-              </button>
-            )}
-
-            {state.status === "failed" && (
-              <>
-                <button
-                  onClick={() => router.push("/payment")}
-                  className="block w-full bg-[#51A8B1] hover:bg-teal-600 text-white font-semibold py-3 px-6 rounded-xl transition"
-                >
-                  Try Again
-                </button>
-              </>
-            )}
-
-            {state.status === "processing" && (
-              <div className="text-gray-500 text-sm">
-                Processing your payment...
-              </div>
-            )}
-          </div>
-
-          {/* Support Info */}
-          <div className="mt-6 pt-6 border-t border-gray-200">
-            <p className="text-xs text-gray-500">
-              Need help? Contact our support team at{" "}
-              <a
-                href="mailto:support@skillzncert.com"
-                className="text-[#51A8B1] hover:underline"
-              >
-                support@skillzncert.com
-              </a>
-            </p>
-          </div>
+    <div className="min-h-screen bg-background">
+      <header className="flex h-[70px] items-center border-b border-line bg-surface px-4 sm:px-8">
+        <BrandMark subtitle="Student Portal" />
+      </header>
+      <main className="grid min-h-[calc(100vh-70px)] place-items-center px-5 py-8">
+        <div className="w-full max-w-[520px] overflow-hidden rounded-card border border-line bg-surface text-center shadow-soft print:border-0 print:shadow-none">
+          {!result ? <Checking /> : <Outcome result={result} cancelledHint={cancelled} onRetry={() => run(true)} />}
         </div>
-      </motion.div>
+      </main>
     </div>
   );
+}
+
+function Checking() {
+  return (
+    <div className="px-9 py-12" role="status" aria-live="polite">
+      <Loader2 className="mx-auto mb-5 size-14 animate-spin text-brand" aria-hidden />
+      <h1 className="text-[22px] font-bold tracking-[-.5px] text-ink">Confirming your payment…</h1>
+      <p className="mt-2 text-ink-2">We&apos;re checking with Paystack. Please don&apos;t close this page.</p>
+    </div>
+  );
+}
+
+function Icon({ tone, children }: { tone: "ok" | "bad" | "warn"; children: React.ReactNode }) {
+  return (
+    <div
+      className={cn(
+        "mx-auto mb-5 grid size-[84px] place-items-center rounded-full",
+        tone === "ok" && "bg-brand-soft text-brand",
+        tone === "bad" && "bg-accent-red-soft text-accent-red",
+        tone === "warn" && "bg-warn-soft text-warn"
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+function Shell({
+  tone,
+  icon,
+  title,
+  children,
+  actions,
+  reference,
+}: {
+  tone: "ok" | "bad" | "warn";
+  icon: React.ReactNode;
+  title: string;
+  children: React.ReactNode;
+  actions: React.ReactNode;
+  reference?: string;
+}) {
+  return (
+    <>
+      <div aria-hidden className={cn("h-1", tone === "ok" ? "brand-stripe" : tone === "bad" ? "bg-accent-red" : "bg-warn")} />
+      <div className="px-6 pb-7 pt-10 sm:px-9" role={tone === "ok" ? "status" : "alert"}>
+        <Icon tone={tone}>{icon}</Icon>
+        <h1 className="text-[26px] font-bold tracking-[-.6px] text-ink">{title}</h1>
+        <div className="mb-[22px] mt-2 leading-[1.55] text-ink-2">{children}</div>
+        <div className="flex flex-col gap-2.5 print:hidden">{actions}</div>
+      </div>
+      <div className="border-t border-line bg-surface-2 p-4 text-[12.5px] text-ink-3 print:hidden">
+        Questions?{" "}
+        <a href={reference ? supportUrl(reference) : site.whatsapp.askUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand hover:underline">
+          Ask us on WhatsApp
+        </a>{" "}
+        or call {site.phone}
+      </div>
+    </>
+  );
+}
+
+function RefBox({ reference }: { reference: string }) {
+  return (
+    <div className="mt-4 rounded-xl border border-line bg-surface-2 px-4 py-3 text-left text-[13px]">
+      <span className="block text-[11px] font-bold uppercase tracking-[.5px] text-ink-3">Payment reference</span>
+      <span className="select-all font-mono text-sm font-semibold text-ink">{reference}</span>
+    </div>
+  );
+}
+
+function Outcome({ result, cancelledHint, onRetry }: { result: VerifyResult; cancelledHint: boolean; onRetry: () => void }) {
+  const tryAgain = (
+    <Button asChild size="lg" className="w-full">
+      <Link href="/payment">Try again</Link>
+    </Button>
+  );
+
+  switch (result.state) {
+    case "success": {
+      const r = result.receipt;
+      const rows: [string, string][] = [
+        ["Plan", `${r.planName} · ${r.categoryLabel}`],
+        ["Amount paid", `${formatNairaFromKobo(r.amountKobo)} (incl. processing fee)`],
+        ["Paid on", formatDateTime(r.paidAt)],
+        ["Reference", r.reference],
+        ...(r.batchName ? ([["Batch", r.batchName]] as [string, string][]) : []),
+        ...(r.nextPaymentDate
+          ? ([["Next payment", `${new Date(r.nextPaymentDate).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} · instalment 2 of ${r.totalInstalments}`]] as [string, string][])
+          : []),
+        ...(r.customerCode ? ([["Paystack customer", r.customerCode]] as [string, string][]) : []),
+      ];
+      return (
+        <Shell
+          tone="ok"
+          icon={<CheckCircle2 className="size-11" />}
+          title="Payment successful"
+          reference={r.reference}
+          actions={
+            <>
+              <Button asChild size="lg" className="w-full">
+                <Link href="/dashboard">Go to my dashboard</Link>
+              </Button>
+              <Button variant="outline" className="w-full" onClick={() => window.print()}>
+                <Printer /> Print receipt
+              </Button>
+            </>
+          }
+        >
+          <p>
+            Welcome aboard! Your enrolment is confirmed. Paystack has emailed a receipt to <b className="text-ink">{r.email}</b>.
+          </p>
+          <dl className="mt-4 rounded-[14px] border border-line bg-surface-2 px-[18px] py-1.5 text-left">
+            {rows.map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-4 border-b border-line-2 py-2.5 text-[13px] last:border-0">
+                <dt className="text-ink-3">{k}</dt>
+                <dd className="break-all text-right font-semibold text-ink">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </Shell>
+      );
+    }
+
+    case "failed": {
+      const cancelled = result.cancelled || cancelledHint;
+      return (
+        <Shell
+          tone="bad"
+          icon={<XCircle className="size-11" />}
+          title={cancelled ? "Payment cancelled" : "Payment failed"}
+          reference={result.reference || undefined}
+          actions={
+            <>
+              {tryAgain}
+              <Button asChild variant="outline" className="w-full">
+                <Link href="/applicationLanding">Back to application</Link>
+              </Button>
+            </>
+          }
+        >
+          <p>
+            {cancelled
+              ? "The payment window was closed before the payment finished. You have not been charged."
+              : "Your bank declined the payment or it didn't go through. You have not been charged. Please try again or use a different card."}
+          </p>
+        </Shell>
+      );
+    }
+
+    case "not_found":
+      if (cancelledHint) return <Outcome result={{ state: "failed", reference: result.reference, cancelled: true }} cancelledHint onRetry={onRetry} />;
+      return (
+        <Shell
+          tone="warn"
+          icon={<SearchX className="size-11" />}
+          title="Payment not found"
+          reference={result.reference || undefined}
+          actions={
+            <>
+              {tryAgain}
+              <Button asChild variant="outline" className="w-full">
+                <Link href="/dashboard">Go to my dashboard</Link>
+              </Button>
+            </>
+          }
+        >
+          <p>
+            We couldn&apos;t find a payment for your account with this reference. If money was taken from your account,
+            contact support and quote the reference below.
+          </p>
+          {result.reference && <RefBox reference={result.reference} />}
+        </Shell>
+      );
+
+    case "mismatch":
+      return (
+        <Shell
+          tone="warn"
+          icon={<AlertTriangle className="size-11" />}
+          title="We need to check this payment"
+          reference={result.reference}
+          actions={
+            <Button asChild size="lg" className="w-full">
+              <a href={supportUrl(result.reference)} target="_blank" rel="noopener noreferrer">
+                Contact support
+              </a>
+            </Button>
+          }
+        >
+          <p>
+            Your payment went through, but the amount doesn&apos;t match the plan, so we haven&apos;t confirmed your enrolment
+            yet. Please contact support with your reference and we&apos;ll sort it out.
+          </p>
+          <RefBox reference={result.reference} />
+        </Shell>
+      );
+
+    case "pending":
+      return (
+        <Shell
+          tone="warn"
+          icon={<Clock className="size-11" />}
+          title="Still confirming your payment"
+          reference={result.reference}
+          actions={
+            <Button size="lg" className="w-full" onClick={onRetry}>
+              Check again
+            </Button>
+          }
+        >
+          <p>Paystack hasn&apos;t confirmed this payment yet. This usually takes a few seconds.</p>
+          <RefBox reference={result.reference} />
+        </Shell>
+      );
+
+    case "network_error":
+      return (
+        <Shell
+          tone="warn"
+          icon={<WifiOff className="size-11" />}
+          title="We couldn't confirm your payment"
+          reference={result.reference}
+          actions={
+            <Button size="lg" className="w-full" onClick={onRetry}>
+              Try again
+            </Button>
+          }
+        >
+          <p>
+            We couldn&apos;t reach the payment service. Check your connection and try again. If you were charged,
+            don&apos;t pay again: retrying is safe and won&apos;t charge you twice.
+          </p>
+          <RefBox reference={result.reference} />
+        </Shell>
+      );
+
+    case "error":
+      return (
+        <Shell
+          tone="warn"
+          icon={<AlertTriangle className="size-11" />}
+          title="Almost there"
+          reference={result.reference}
+          actions={
+            <Button size="lg" className="w-full" onClick={onRetry}>
+              Try again
+            </Button>
+          }
+        >
+          <p>{result.message} Retrying is safe and won&apos;t charge you again.</p>
+          <RefBox reference={result.reference} />
+        </Shell>
+      );
+
+    case "unauthenticated":
+      return (
+        <Shell
+          tone="warn"
+          icon={<AlertTriangle className="size-11" />}
+          title="Please log in again"
+          reference={result.reference}
+          actions={
+            <Button asChild size="lg" className="w-full">
+              <Link href={`/login?next=${encodeURIComponent(`/payment/verify?reference=${result.reference}`)}`}>Log in</Link>
+            </Button>
+          }
+        >
+          <p>Your session has expired. Log in and we&apos;ll finish confirming your payment.</p>
+        </Shell>
+      );
+  }
 }

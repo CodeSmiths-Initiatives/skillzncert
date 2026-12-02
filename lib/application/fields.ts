@@ -36,6 +36,17 @@ export const NETWORKS = [
   { value: "mobile9", label: "9mobile", badge: "9", bg: "#006b3f", fg: "#fff" },
 ] as const;
 
+export const QUALIFICATIONS = [
+  "SSCE / WAEC / NECO",
+  "OND",
+  "HND",
+  "B.Sc / B.Eng / B.Tech",
+  "M.Sc / MBA",
+  "Ph.D",
+  "Currently in university / polytechnic",
+  "Other",
+] as const;
+
 export const LANGUAGES = ["English", "Yoruba", "Hausa", "Igbo", "French"] as const;
 
 export const CLASS_MODES: { value: ClassMode; label: string; hint: string }[] = [
@@ -80,6 +91,7 @@ export const EMPTY_FORM: ApplicationForm = {
   numberForData: "",
   referralCode: "",
   currentEducationLevel: "",
+  highestQualification: "",
   classMode: "",
   preferredTime: "",
   preferredDays: [],

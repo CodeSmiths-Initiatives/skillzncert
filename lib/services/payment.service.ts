@@ -132,6 +132,26 @@ export async function createPayment(
   };
 }
 
+/**
+ * Finds a payment by its Paystack reference (used to make verification idempotent).
+ * Throws if Strapi can't be reached, so callers never mistake an error for "not found".
+ */
+export async function fetchPaymentByReference(
+  reference: string,
+  token: string
+): Promise<PaymentData | null> {
+  const res = await fetch(
+    `${process.env.STRAPI_URL}/api/payments?filters[reference][$eq]=${encodeURIComponent(reference)}&pagination[pageSize]=1`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    }
+  );
+  if (!res.ok) throw new Error(`Payment lookup failed: ${res.status}`);
+  const json = await res.json();
+  return (json?.data?.[0] as PaymentData | undefined) ?? null;
+}
+
 export async function fetchPaymentsByEnrollment(
   enrollmentDocumentId: string,
   token: string

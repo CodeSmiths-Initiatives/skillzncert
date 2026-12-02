@@ -6,7 +6,8 @@ import { EMPTY_FORM } from "./fields";
  * lose progress. Files are never stored. All access is wrapped: storage can be full,
  * disabled or unavailable (private mode), and the form must keep working regardless.
  */
-const KEY = (userKey: string) => `snc:application-draft:v1:${userKey}`;
+const PREFIX = "snc:application-draft:";
+const KEY = (userKey: string) => `${PREFIX}v1:${userKey}`;
 
 type Draft = { form: ApplicationForm; step: number; savedAt: number };
 
@@ -38,6 +39,20 @@ export function saveDraft(userKey: string, form: ApplicationForm, step: number):
     return savedAt;
   } catch {
     return null;
+  }
+}
+
+/** Removes every application draft on this device (all users, all versions). Used on logout. */
+export function clearAllDrafts(): void {
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k?.startsWith(PREFIX)) keys.push(k);
+    }
+    keys.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    /* storage unavailable */
   }
 }
 

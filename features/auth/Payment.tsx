@@ -1,387 +1,345 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useCallback, useRef, useState, useTransition } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { GoDotFill } from "react-icons/go";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  ONLINE_PAYMENT_PLANS,
-  SIWES_PAYMENT_PLANS,
-  POST_SECONDARY_PAYMENT_PLANS,
-  type PaymentPlanConfig,
-} from "@/lib/payment-plans";
 import { useRouter } from "next/navigation";
-import { useToast } from "@/components/toast/ToastContext";
+import { ArrowLeft, Check, CreditCard, GraduationCap, Lock, ShieldCheck } from "lucide-react";
+import { startPlanCheckoutAction } from "@/actions/payment/checkout.actions";
+import { BrandMark } from "@/components/brand/BrandMark";
+import { FormAlert } from "@/components/form/FormAlert";
+import { Button } from "@/components/ui/button";
+import { PLAN_CATEGORY_INFO, sharedFeatures } from "@/lib/landing/plans";
+import { CATEGORY_LABELS, PLATFORM_FEE_KOBO, expectedFirstChargeKobo, formatNairaFromKobo } from "@/lib/payments/pricing";
 import type { PlanCategory, PlanTier } from "@/lib/plan-intent";
+import { cn } from "@/lib/utils";
+import type { OpenPaystack } from "@/features/payment/PaystackBridge";
 
-type Plan = PaymentPlanConfig;
+const PaystackBridge = dynamic(() => import("@/features/payment/PaystackBridge"), { ssr: false });
+
+const MEDALS: Record<PlanTier, { letter: string; bg: string }> = {
+  gold: { letter: "G", bg: "linear-gradient(145deg,#f7d774,#c9972b)" },
+  silver: { letter: "S", bg: "linear-gradient(145deg,#dfe5ea,#8f9aa3)" },
+  bronze: { letter: "B", bg: "linear-gradient(145deg,#f0b98c,#a8632f)" },
+};
 
 type Props = {
   userEmail: string;
-  /** Preselects the tab/plan chosen on the landing page (?category=&plan=). */
+  /** Preselects the tab/plan chosen on the landing page (?category=&plan=) or from the application. */
   initialCategory?: PlanCategory;
   initialPlan?: PlanTier;
+  /** Category from the student's application (shows "For you"). */
+  appliedCategory?: PlanCategory;
 };
 
-const TABS = [
-  { label: "Online Class Payment Plan", plans: ONLINE_PAYMENT_PLANS },
-  { label: "IT & SIWES Payment Plan", plans: SIWES_PAYMENT_PLANS },
-  { label: "Post Secondary Payment Plan", plans: POST_SECONDARY_PAYMENT_PLANS },
-];
+const clean = (f: string) => f.replace(/\.$/, "");
 
-const CATEGORY_TAB_INDEX: Record<PlanCategory, number> = {
-  online: 0,
-  siwes: 1,
-  "post-secondary": 2,
-};
+function monthLabel(offsetMonths: number): string {
+  const d = new Date();
+  d.setMonth(d.getMonth() + offsetMonths);
+  return d.toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+}
 
-export default function PaymentPage({ userEmail, initialCategory, initialPlan }: Props) {
-  const initialTab = initialCategory ? CATEGORY_TAB_INDEX[initialCategory] : 0;
-  const [activeTab, setActiveTab] = useState(initialTab);
-  const [selectedPlan, setSelectedPlan] = useState<Plan>(
-    (initialPlan && TABS[initialTab].plans[initialPlan]) ||
-      Object.values(TABS[initialTab].plans)[0],
-  );
-  const isFirstTabRender = useRef(true);
-  const [isLoading, setIsLoading] = useState(false);
-  const [initializePayment, setInitializePayment] = useState<any>(null);
+export default function PaymentPage({ userEmail, initialCategory, initialPlan, appliedCategory }: Props) {
   const router = useRouter();
+  const [category, setCategory] = useState<PlanCategory>(initialCategory ?? appliedCategory ?? "online");
+  const info = PLAN_CATEGORY_INFO.find((c) => c.category === category) ?? PLAN_CATEGORY_INFO[0];
+  const [tier, setTier] = useState<PlanTier>(
+    initialPlan && info.plans.some((p) => p.tier === initialPlan) ? initialPlan : info.plans[0].tier
+  );
+  const selected = info.plans.find((p) => p.tier === tier) ?? info.plans[0];
+  const plan = selected.config;
 
-  // Update selected plan when tab changes
-  useEffect(() => {
-    // Keep the preselected plan on first render; reset only when the user switches tabs
-    if (isFirstTabRender.current) {
-      isFirstTabRender.current = false;
+  const [error, setError] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const openPaystack = useRef<OpenPaystack | null>(null);
+  const onReady = useCallback((open: OpenPaystack) => {
+    openPaystack.current = open;
+  }, []);
+
+  const publicKey = process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY ?? "";
+  const totalToday = expectedFirstChargeKobo(plan);
+  const included = [...sharedFeatures(info).map(clean), "Certificate for each module"].slice(0, 4);
+
+  const changeCategory = (c: PlanCategory) => {
+    setCategory(c);
+    const next = PLAN_CATEGORY_INFO.find((i) => i.category === c);
+    if (next && !next.plans.some((p) => p.tier === tier)) setTier(next.plans[0].tier);
+    setError(null);
+  };
+
+  const pay = () => {
+    setError(null);
+    if (!publicKey) {
+      setError("Online payment is temporarily unavailable. Please try again later or contact support.");
       return;
     }
-    const firstPlanInTab = Object.values(TABS[activeTab].plans)[0];
-    setSelectedPlan(firstPlanInTab);
-  }, [activeTab]);
-
-  // Generate payment reference in format: TRAN20251901FF551
-  const generatePaymentReference = () => {
-    const now = new Date();
-    const year = now.getFullYear().toString();
-    const month = (now.getMonth() + 1).toString().padStart(2, "0");
-    const day = now.getDate().toString().padStart(2, "0");
-
-    // Generate 5 random alphanumeric characters
-    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-    let randomChars = "";
-    for (let i = 0; i < 5; i++) {
-      randomChars += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-
-    return `TRAN${year}${day}${month}${randomChars}`;
-  };
-
-  // Get the actual amount to charge (first installment for multi-payment plans)
-  const getPaymentAmount = () => {
-    return selectedPlan.installments.firstPayment;
-  };
-
-  // Paystack configuration
-  const config = {
-    reference: generatePaymentReference(),
-    email: userEmail,
-    amount: getPaymentAmount() + 200000, // Amount in kobo (first installment) + ₦2000 fee
-    publicKey: process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY!,
-    currency: "NGN",
-    subaccount: "ACCT_a2xs63avvr9pswr", // Replace with your actual subaccount code
-    channels: ["card"],
-  };
-
-  // Dynamically load Paystack hook on client side only
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      import("react-paystack").then((module) => {
-        const paymentHook = module.usePaystackPayment(config);
-        setInitializePayment(() => paymentHook);
+    startTransition(async () => {
+      const res = await startPlanCheckoutAction({ category, tier: selected.tier });
+      if (!res.ok) {
+        setError(res.message);
+        return;
+      }
+      const open = openPaystack.current;
+      if (!open) {
+        setError("The secure payment window is still loading. Please try again in a moment.");
+        return;
+      }
+      const { reference, ...rest } = res.checkout;
+      const verifyUrl = `/payment/verify?reference=${encodeURIComponent(reference)}`;
+      let succeeded = false;
+      setOpening(true);
+      open({
+        config: { ...rest, reference },
+        onSuccess: () => {
+          succeeded = true;
+          router.replace(verifyUrl);
+        },
+        onClose: () => {
+          setOpening(false);
+          // Closed without paying: the result page confirms with Paystack and shows "cancelled"
+          if (!succeeded) router.push(`${verifyUrl}&status=cancelled`);
+        },
       });
-    }
-  }, [getPaymentAmount(), userEmail]);
-
-  const handlePayment = () => {
-    if (!initializePayment) return;
-
-    setIsLoading(true);
-    console.log("🔄 Initializing Paystack payment for plan:", selectedPlan.id);
-
-    initializePayment({
-      onSuccess: (reference: any) => {
-        // showToast({
-        //   type: "success",
-        //   title: "Payment Successful",
-        //   description: "Your payment has been processed successfully.",
-        // });
-        console.log("✅ Payment successful:", reference);
-        setIsLoading(false);
-        // Redirect to success page with reference and plan details
-        const params = new URLSearchParams({
-          reference: reference.reference,
-          planId: selectedPlan.id,
-          planName: selectedPlan.name,
-          amount: (getPaymentAmount() + 200000).toString(), // Pass first installment amount + ₦2000 fee
-          currency: selectedPlan.currency,
-          planDiscount: selectedPlan.discount?.toString() || "0",
-        });
-        router.replace(`/payment/verify?${params.toString()}`);
-      },
-      onClose: () => {
-        console.log("❌ Payment cancelled by user");
-        setIsLoading(false);
-        // Redirect to success page with failed status
-        router.push(`/payment/verify?status=failed`);
-      },
     });
   };
 
-  const formatAmount = (amountInKobo: number) => {
-    return `₦${(amountInKobo / 100).toLocaleString()}`;
-  };
+  const busy = isPending || opening;
+  const payLabel = busy ? "Opening secure checkout…" : `Pay ${formatNairaFromKobo(totalToday)}`;
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-gradient-to-br from-[#0b3c42] via-[#1b6b73] to-[#51A8B1] px-4 sm:px-6">
-      {/* Ambient background blobs */}
-      <div className="pointer-events-none absolute -top-40 -left-40 w-[420px] h-[420px] bg-white/10 rounded-full blur-3xl" />
-      <div className="pointer-events-none absolute bottom-0 -right-40 w-[420px] h-[420px] bg-white/10 rounded-full blur-3xl" />
+    <div className="min-h-screen bg-background pb-28 lg:pb-10">
+      {publicKey && <PaystackBridge publicKey={publicKey} onReady={onReady} />}
 
-      <motion.div
-        initial={{ opacity: 0, y: 30 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.7, ease: "easeOut" }}
-        className="relative z-10 max-w-7xl mx-auto py-10 flex flex-col gap-14"
-      >
-        {/* Header */}
-        <div className="text-center text-white">
-          <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold">
-            Choose Your Plan
-          </h1>
-          <p className="text-white/80 mt-1 max-w-xl mx-auto text-sm sm:text-base">
-            Secure checkout with Paystack · Cancel anytime · No hidden fees
-          </p>
+      <header className="sticky top-0 z-30 flex h-[70px] items-center gap-4 border-b border-line bg-glass px-4 backdrop-blur-md sm:px-8">
+        <BrandMark subtitle="Student Portal" />
+        <Link href="/applicationLanding" className="ml-auto inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline">
+          <ArrowLeft className="size-4" /> Back to application
+        </Link>
+      </header>
+
+      <main className="mx-auto max-w-[1180px] px-4 pt-7 sm:px-8">
+        {/* Head */}
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <div>
+            <span className="inline-flex items-center rounded-full bg-accent-red-soft px-2.5 py-1 text-xs font-bold text-accent-red">
+              Step 4 of 4 · Payment
+            </span>
+            <h1 className="mb-1 mt-2.5 text-[30px] font-bold tracking-[-.8px] text-ink">Choose your plan</h1>
+            <p className="max-w-[520px] text-ink-2">
+              Pick a plan, check your total, and pay securely. You can pay once or in instalments.
+            </p>
+          </div>
+          <div className="grid w-[260px] grid-cols-4 gap-1.5" aria-hidden>
+            {[0, 1, 2, 3].map((i) => (
+              <i key={i} className={cn("h-[5px] rounded-full", i === 3 ? "bg-gradient-to-r from-[#e05a5a] to-accent-red" : "bg-gradient-to-r from-[#3a8a92] to-brand")} />
+            ))}
+          </div>
         </div>
+
+        {appliedCategory && (
+          <div className="mt-5 flex items-center gap-3 rounded-[14px] border border-[#cde2e4] bg-brand-soft px-4 py-3 text-[13.5px] text-brand-dark">
+            <GraduationCap aria-hidden className="size-[18px] shrink-0" />
+            <span>
+              Your application category is <b>{CATEGORY_LABELS[appliedCategory]}</b>, so we&apos;ve marked those plans
+              &ldquo;For you&rdquo;.
+            </span>
+          </div>
+        )}
 
         {/* Tabs */}
-        <div className="flex gap-3 flex-wrap justify-center">
-          {TABS.map((tab, i) => (
-            <button
-              key={tab.label}
-              onClick={() => setActiveTab(i)}
-              className={`px-5 py-2 rounded-md text-sm font-medium border transition-colors duration-200
-								${
-                  activeTab === i
-                    ? "bg-white text-[#0b3c42] border-white shadow-lg"
-                    : "bg-white/20 text-white border-white/30 hover:border-white/60"
-                }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <div role="tablist" aria-label="Plan category" className="my-5 flex w-full gap-1 rounded-[14px] border border-line bg-surface p-[5px] shadow-soft">
+          {PLAN_CATEGORY_INFO.map((c) => {
+            const on = c.category === category;
+            return (
+              <button
+                key={c.category}
+                role="tab"
+                type="button"
+                aria-selected={on}
+                onClick={() => changeCategory(c.category)}
+                className={cn(
+                  "flex-1 rounded-[10px] px-3 py-2.5 text-center text-[13px] font-bold transition sm:text-sm",
+                  on ? "bg-brand text-white shadow-[0_6px_14px_-6px_rgba(26,92,99,.8)]" : "text-ink-2 hover:text-ink"
+                )}
+              >
+                {c.tabLabel}
+                {c.category === appliedCategory && (
+                  <span className={cn("ml-1.5 inline-block rounded-md px-1.5 py-0.5 align-[1px] text-[10px] font-extrabold uppercase tracking-[.4px]", on ? "bg-white text-accent-red" : "bg-accent-red text-white")}>
+                    For you
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Plans Grid */}
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activeTab}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.3 }}
-            className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
-          >
-            {Object.values(TABS[activeTab].plans).map((plan) => {
-              const isActive = selectedPlan.id === plan.id;
-
-              return (
-                <motion.div
-                  key={plan.id}
-                  whileHover={{ y: -6 }}
-                  transition={{ type: "spring", stiffness: 200 }}
-                  onClick={() => setSelectedPlan(plan)}
-                  className={`relative rounded-3xl p-6 cursor-pointer transition
-  ${
-    isActive
-      ? "bg-white ring-4 ring-[#51A8B1]/40 shadow-2xl"
-      : `${plan.cardBg} hover:opacity-90 shadow-lg`
-  }
-`}
-                >
-                  <h2 className="text-lg font-semibold text-gray-900">
-                    {plan.name}
-                  </h2>
-
-                  <p className="text-sm text-gray-600 mt-1 mb-4">
-                    {plan.description}
-                  </p>
-
-                  <div className="py-4">
-                    <span className="text-3xl font-bold text-[#0b3c42]">
-                      {formatAmount(plan.installments.firstPayment)}
-                    </span>
-                    {plan.installments.count > 1 && (
-                      <div className="mt-2">
-                        <span className="inline-block px-3 py-1 bg-blue-100 text-blue-700 text-xs font-bold rounded-full">
-                          Installment 1 of {plan.installments.count}
-                        </span>
-                        <p className="text-xs text-gray-500 mt-2">
-                          Total: {formatAmount(plan.amount)}
-                        </p>
-                      </div>
+        <div className="grid items-start gap-[22px] lg:grid-cols-[minmax(0,1fr)_380px]">
+          {/* Plans */}
+          <div className="flex min-w-0 flex-col gap-3.5">
+            <div role="radiogroup" aria-label={`${info.tabLabel} plans`} className="flex flex-col gap-3.5">
+              {info.plans.map(({ tier: t, config }) => {
+                const sel = t === selected.tier;
+                const parts = config.installments.count;
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    role="radio"
+                    aria-checked={sel}
+                    onClick={() => {
+                      setTier(t);
+                      setError(null);
+                    }}
+                    className={cn(
+                      "relative grid grid-cols-[auto_1fr] items-center gap-x-[18px] gap-y-4 rounded-card border-2 bg-surface px-[22px] py-5 text-left shadow-soft transition sm:grid-cols-[auto_1fr_auto]",
+                      sel
+                        ? "border-brand bg-[linear-gradient(100deg,var(--surface)_60%,var(--brand-soft))] shadow-[0_0_0_5px_rgba(26,92,99,.1)]"
+                        : "border-line hover:-translate-y-px hover:border-[#b8d3d5]"
                     )}
-                  </div>
+                  >
+                    {t === "gold" && (
+                      <span className="absolute -top-[11px] right-5 rounded-full bg-accent-red px-2.5 py-1 text-[10.5px] font-extrabold uppercase tracking-[.4px] text-white">
+                        Best value
+                      </span>
+                    )}
+                    <span className={cn("grid size-6 place-items-center rounded-full border-2 transition", sel ? "border-brand bg-brand" : "border-[#cbd5e1]")}>
+                      {sel && <span className="size-[9px] rounded-full bg-white" />}
+                    </span>
+                    <span className="flex min-w-0 items-center gap-3.5">
+                      <span className="grid size-11 shrink-0 place-items-center rounded-full text-[15px] font-extrabold text-white shadow-[inset_0_-3px_0_rgba(0,0,0,.12)]" style={{ background: MEDALS[t].bg }}>
+                        {MEDALS[t].letter}
+                      </span>
+                      <span className="min-w-0">
+                        <b className="block text-[17px] text-ink">{config.name}</b>
+                        <span className="mt-0.5 block text-[12.5px] text-ink-3">{config.description}</span>
+                      </span>
+                    </span>
+                    <span className="col-span-2 text-left sm:col-span-1 sm:text-right">
+                      <b className="block whitespace-nowrap text-2xl tracking-[-.6px] text-ink">
+                        {formatNairaFromKobo(config.installments.firstPayment)}
+                      </b>
+                      <small className="whitespace-nowrap text-xs text-ink-3">
+                        {parts > 1
+                          ? `× ${parts} · every ${config.installments.intervalMonths} months · total ${formatNairaFromKobo(config.amount)}`
+                          : "one-time payment"}
+                      </small>
+                    </span>
+                    <span className="col-span-2 flex flex-wrap gap-1.5 sm:col-start-2 sm:col-end-4">
+                      {config.features.map((f) => (
+                        <span key={f} className={cn("inline-flex items-center gap-[5px] rounded-full border border-line-2 px-[9px] py-1 text-xs font-semibold text-ink-2", sel ? "bg-surface" : "bg-surface-2")}>
+                          <Check aria-hidden className="size-3 text-brand" strokeWidth={3} />
+                          {clean(f).replace(
+                            "15 months validity on both CCNA and Cybersecurity Associate certification exams vouchers",
+                            "Exam vouchers valid 15 months"
+                          )}
+                        </span>
+                      ))}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-                  <ul className="space-y-2 text-sm text-gray-600">
-                    {plan.features.map((feature: string) => (
-                      <li key={feature} className="flex items-center gap-2">
-                        <GoDotFill className="text-[#51A8B1]" />
-                        {feature}
+            <div className="rounded-card border border-line bg-surface px-[22px] py-5 shadow-soft">
+              <h3 className="mb-3 text-[14.5px] font-bold text-ink">Every {CATEGORY_LABELS[category]} plan includes</h3>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {included.map((f) => (
+                  <div key={f} className="flex items-center gap-2.5 text-[13px] text-ink-2">
+                    <span className="grid size-6 shrink-0 place-items-center rounded-[7px] bg-brand-soft text-brand">
+                      <Check className="size-3.5" strokeWidth={3} />
+                    </span>
+                    {f}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Summary */}
+          <aside className="overflow-hidden rounded-card border border-line bg-surface shadow-soft lg:sticky lg:top-[94px]" aria-label="Order summary">
+            <div aria-hidden className="brand-stripe h-1" />
+            <div className="px-6 py-[22px]">
+              <h2 className="mb-3 text-[11px] font-bold uppercase tracking-[.8px] text-ink-3">Order summary</h2>
+              <div className="mb-1.5 flex items-center gap-3 border-b border-line-2 pb-3.5">
+                <span className="grid size-10 place-items-center rounded-full font-extrabold text-white" style={{ background: MEDALS[selected.tier].bg }}>
+                  {MEDALS[selected.tier].letter}
+                </span>
+                <div>
+                  <b className="block text-[17px] text-ink">{plan.name}</b>
+                  <small className="text-xs text-ink-3">{CATEGORY_LABELS[category]} · {plan.duration}</small>
+                </div>
+              </div>
+
+              {plan.installments.count > 1 && (
+                <div className="my-2.5 rounded-[14px] border border-line-2 bg-surface-2 px-3.5 py-3">
+                  <div className="mb-2 flex justify-between text-xs font-bold uppercase tracking-[.5px] text-ink-3">
+                    <span>Payment schedule</span>
+                    <span>{plan.installments.count} payments</span>
+                  </div>
+                  <ol>
+                    {Array.from({ length: plan.installments.count }, (_, i) => (
+                      <li key={i} className={cn("relative flex items-center gap-2.5 py-1.5 text-[13px]", i === 0 && "font-bold")}>
+                        {i < plan.installments.count - 1 && <span aria-hidden className="absolute bottom-[-6px] left-1 top-[18px] w-0.5 bg-line" />}
+                        <i aria-hidden className={cn("relative z-10 size-2.5 shrink-0 rounded-full", i === 0 ? "bg-accent-red shadow-[0_0_0_3px_rgba(200,30,30,.15)]" : "bg-[#cbd5e1]")} />
+                        <span className="text-ink-2">{i === 0 ? "Today" : monthLabel(i * plan.installments.intervalMonths)}</span>
+                        <b className="ml-auto font-semibold text-ink">
+                          {formatNairaFromKobo(i === 0 ? plan.installments.firstPayment : plan.installments.subsequentPayment)}
+                        </b>
                       </li>
                     ))}
-                  </ul>
-                </motion.div>
-              );
-            })}
-          </motion.div>
-        </AnimatePresence>
-
-        {/* Error Message */}
-        {/* Removed - react-paystack handles errors internally */}
-
-        {/* Summary Card */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3, duration: 0.5 }}
-          className="
-            max-w-3xl mx-auto w-full
-            bg-gradient-to-br from-white/95 to-[#f4fbfd]
-            backdrop-blur
-            rounded-3xl
-            shadow-2xl
-            border border-white/60
-            px-6 sm:px-8 py-7
-          "
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
-            <div>
-              <p className="text-xs text-gray-500 uppercase tracking-wide">
-                Selected Plan
-              </p>
-              <p className="text-lg font-semibold text-gray-900 mt-1">
-                {selectedPlan.name}
-                <span className="ml-2 text-[#51A8B1] font-bold">
-                  {formatAmount(getPaymentAmount())}
-                </span>
-              </p>
-              {selectedPlan.installments.count > 1 && (
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 0.1, duration: 0.3 }}
-                  className="mt-2 inline-block"
-                >
-                  <span className="px-3 py-1 bg-blue-100 text-blue-700 text-xs font-bold rounded-full">
-                    Installment 1 of {selectedPlan.installments.count}
-                  </span>
-                  <p className="text-xs text-gray-500 mt-1">
-                    Next:{" "}
-                    {formatAmount(selectedPlan.installments.subsequentPayment)}{" "}
-                    every {selectedPlan.installments.intervalMonths} months ·
-                    Total: {formatAmount(selectedPlan.amount)}
-                  </p>
-                </motion.div>
-              )}
-              {selectedPlan.duration && (
-                <motion.p
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 0.15, duration: 0.3 }}
-                  className="text-sm text-gray-700 mt-2 font-bold"
-                >
-                  Duration:{" "}
-                  <span className="text-[#51A8B1]">
-                    {selectedPlan.duration}
-                  </span>
-                </motion.p>
-              )}
-              <motion.p
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: 0.2, duration: 0.3 }}
-                className="text-sm text-gray-700 mt-1 font-bold"
-              >
-                Bank Charges:{" "}
-                <span className="text-orange-600">{} × % of Paystack</span>
-              </motion.p>
-              <motion.p
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: 0.3, duration: 0.3 }}
-                className="text-sm text-gray-700 mt-1 font-bold"
-              >
-                {selectedPlan.installments.count > 1
-                  ? "First Payment"
-                  : "Total"}
-                :{" "}
-                <span className="text-[#0b3c42] text-base">
-                  {" "}
-                  {formatAmount(getPaymentAmount())} +{" "}
-                  {formatAmount(200000)}{" "}
-                </span>
-              </motion.p>
-            </div>
-            <div className="flex items-center gap-2 text-sm text-gray-500">
-              <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-              Secure checkout with Paystack
-            </div>
-          </div>
-
-          <div className="h-px bg-gradient-to-r from-transparent via-gray-200 to-transparent mb-4" />
-
-          <div className="flex flex-col sm:flex-row justify-end gap-4">
-            <Link
-              href="/dashboard"
-              className="text-gray-500 hover:text-gray-700 px-6 py-3 rounded-xl transition text-center"
-            >
-              Cancel
-            </Link>
-
-            <motion.button
-              whileHover={{ scale: 1.04 }}
-              whileTap={{ scale: 0.97 }}
-              onClick={handlePayment}
-              disabled={isLoading || !initializePayment}
-              className="
-                inline-flex items-center justify-center
-                bg-[#51A8B1] hover:bg-teal-600 disabled:bg-gray-400
-                text-white
-                px-10 py-3
-                rounded-xl
-                font-semibold
-                shadow-lg shadow-[#51A8B1]/30
-                transition
-                focus-visible:ring-4 focus-visible:ring-[#51A8B1]/40
-                disabled:cursor-not-allowed
-              "
-            >
-              {isLoading ? (
-                <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  Opening Payment...
+                  </ol>
                 </div>
-              ) : !initializePayment ? (
-                <div className="flex items-center gap-2">
-                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  Loading...
-                </div>
-              ) : (
-                "Pay with Card"
               )}
-            </motion.button>
-          </div>
-        </motion.div>
-      </motion.div>
+
+              <dl className="text-[13.5px]">
+                <div className="flex justify-between py-2">
+                  <dt className="text-ink-2">{plan.installments.count > 1 ? "First instalment" : "Programme fee"}</dt>
+                  <dd className="font-semibold text-ink">{formatNairaFromKobo(plan.installments.firstPayment)}</dd>
+                </div>
+                <div className="flex justify-between border-b border-line-2 py-2">
+                  <dt className="text-ink-2">Processing fee</dt>
+                  <dd className="font-semibold text-ink">{formatNairaFromKobo(PLATFORM_FEE_KOBO)}</dd>
+                </div>
+                <div className="flex items-baseline justify-between pt-3">
+                  <dt className="font-semibold text-ink">Total today</dt>
+                  <dd className="text-[26px] font-bold tracking-[-.6px] text-ink">{formatNairaFromKobo(totalToday)}</dd>
+                </div>
+              </dl>
+
+              {error && (
+                <div className="mt-3">
+                  <FormAlert>{error}</FormAlert>
+                </div>
+              )}
+
+              <Button type="button" size="lg" className="mt-4 w-full" onClick={pay} loading={busy}>
+                {!busy && <Lock />}
+                {payLabel}
+              </Button>
+              <p className="mt-2 text-center text-xs text-ink-3">
+                Receipt goes to <b className="text-ink-2">{userEmail}</b>
+              </p>
+              <div className="mt-3.5 flex flex-wrap justify-center gap-3.5 border-t border-dashed border-line pt-3.5 text-[11.5px] text-ink-3">
+                <span className="inline-flex items-center gap-1"><ShieldCheck className="size-3.5" /> Secured by Paystack</span>
+                <span className="inline-flex items-center gap-1"><CreditCard className="size-3.5" /> Card payment</span>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </main>
+
+      {/* Mobile pay bar */}
+      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-line bg-surface px-4 py-3 shadow-[0_-10px_24px_-18px_rgba(0,0,0,.35)] lg:hidden">
+        <div className="min-w-0">
+          <small className="block text-xs text-ink-3">Total today</small>
+          <b className="text-lg text-ink">{formatNairaFromKobo(totalToday)}</b>
+        </div>
+        <Button type="button" className="ml-auto" onClick={pay} loading={busy}>
+          {busy ? "Opening…" : "Pay now"}
+        </Button>
+      </div>
     </div>
   );
 }

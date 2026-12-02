@@ -35,7 +35,7 @@ export const STEP_FIELDS: Record<1 | 2 | 3, ApplicationErrorKey[]> = {
     "country",
     "state",
   ],
-  2: ["yearOfStudy", "preferredNetwork", "numberForData"],
+  2: ["highestQualification", "yearOfStudy", "preferredNetwork", "numberForData"],
   3: ["passport", "schoolIdCard", "placementLetter"],
 };
 

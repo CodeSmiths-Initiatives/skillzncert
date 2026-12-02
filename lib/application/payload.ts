@@ -44,6 +44,7 @@ export function buildEnrollmentFormData(
   if (files.schoolIdCard) data.append("files.schoolIdCard", files.schoolIdCard);
 
   if (includeNewFields) {
+    data.append("data[highestQualification]", form.highestQualification);
     data.append("data[classMode]", form.classMode);
     data.append("data[preferredTime]", form.preferredTime);
     data.append("data[preferredDays]", form.preferredDays.join(","));

@@ -199,7 +199,7 @@ export async function logPaymentCompleted(
     entityType: "payment",
     entityId: paymentId,
     userName,
-    description: `${userName} completed payment of ₹${amount.toLocaleString()} for ${planName}`,
+    description: `${userName} completed payment of ₦${amount.toLocaleString()} for ${planName}`,
     metadata: {
       amount,
       planName,

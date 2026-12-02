@@ -59,9 +59,11 @@ export async function createPaymentAction(paymentData: CreatePaymentInput) {
     // Log audit trail for payment completion
     const { user } = await getAuthUser();
     const userName = user?.username || paymentData.emailAddress || "Unknown User";
-    const planName = paymentData.planId && PAYMENT_PLANS[paymentData.planId]
-      ? PAYMENT_PLANS[paymentData.planId].name
-      : "Payment";
+    const planName =
+      paymentData.planName ||
+      (paymentData.planId && PAYMENT_PLANS[paymentData.planId]
+        ? PAYMENT_PLANS[paymentData.planId].name
+        : "Payment");
 
     await logPaymentCompleted(
       userName,

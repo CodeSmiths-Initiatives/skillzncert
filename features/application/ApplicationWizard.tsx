@@ -3,7 +3,7 @@
 import { useEffect, useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, CloudCheck, FileUp, GraduationCap, Lock, LogOut, UserRound } from "lucide-react";
-import { logoutAction } from "@/actions/auth/logout.actions";
+import { logoutFromClient } from "@/lib/auth/client-logout";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { FormAlert } from "@/components/form/FormAlert";
 import { Button } from "@/components/ui/button";
@@ -75,7 +75,7 @@ export function ApplicationWizard({ userKey, email, username, planIntent }: Prop
             loading={loggingOut}
             onClick={() =>
               startLogout(async () => {
-                await logoutAction();
+                await logoutFromClient();
                 router.push("/login");
                 router.refresh();
               })

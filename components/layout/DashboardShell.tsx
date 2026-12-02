@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { logoutAction } from "@/actions/auth/logout.actions";
+import { logoutFromClient } from "@/lib/auth/client-logout";
 import { getDashboardNav, type DashboardRole } from "@/lib/config/dashboard-nav";
 import type { Theme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -33,7 +33,7 @@ export function DashboardShell({ role, username, showThemeToggle, theme, childre
 
   const handleLogout = () =>
     startLogout(async () => {
-      await logoutAction();
+      await logoutFromClient();
       router.push("/login");
       router.refresh();
     });

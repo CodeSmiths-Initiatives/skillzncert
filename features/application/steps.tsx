@@ -27,6 +27,7 @@ import {
   COUNTRIES,
   FILE_RULES,
   LANGUAGES,
+  QUALIFICATIONS,
   NETWORKS,
   NIGERIAN_STATES,
   PREFERRED_TIMES,
@@ -234,7 +235,7 @@ export function PersonalStep({ api, email }: StepProps) {
           inputMode="tel"
           autoComplete="tel"
           placeholder="0803 123 4567"
-          maxLength={14}
+          maxLength={18}
           value={form.phoneNumber}
           onChange={(e) => setField("phoneNumber", e.target.value)}
           onBlur={() => touch("phoneNumber")}
@@ -296,7 +297,23 @@ export function EducationStep({ api }: StepProps) {
 
   return (
     <div className={body}>
-      <Section first icon={BookOpen} title="Academic background" sub="Where you studied and any certifications" />
+      <Section first icon={BookOpen} title="Academic background" sub="Your highest qualification and where you studied" />
+      {NEW_FEATURES_ENABLED && (
+        <Field label="Highest academic qualification" required full htmlFor="highestQualification" error={errorFor("highestQualification")}>
+          <IconSelect
+            icon={GraduationCap}
+            id="highestQualification"
+            value={form.highestQualification}
+            onChange={(e) => setField("highestQualification", e.target.value)}
+            onBlur={() => touch("highestQualification")}
+          >
+            <option value="">Select qualification</option>
+            {QUALIFICATIONS.map((q) => (
+              <option key={q}>{q}</option>
+            ))}
+          </IconSelect>
+        </Field>
+      )}
       <Field label="University / Institution" optional htmlFor="universityAttending">
         <IconInput
           icon={Building2}
@@ -418,7 +435,7 @@ export function EducationStep({ api }: StepProps) {
           type="tel"
           inputMode="tel"
           placeholder="0803 123 4567"
-          maxLength={14}
+          maxLength={18}
           value={form.numberForData}
           onChange={(e) => setField("numberForData", e.target.value)}
           onBlur={() => touch("numberForData")}

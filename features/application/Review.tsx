@@ -67,6 +67,7 @@ export function Review({ api, email }: { api: ApplicationFormApi; email: string 
   ];
 
   const education: Row[] = [
+    ...(NEW_FEATURES_ENABLED ? ([["Highest qualification", form.highestQualification]] as Row[]) : []),
     ["Institution", form.universityAttending],
     ["Year", form.yearOfStudy],
     ["Previous certification", form.previousCertification],

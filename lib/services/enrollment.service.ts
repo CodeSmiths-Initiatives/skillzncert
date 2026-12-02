@@ -358,7 +358,7 @@ export async function submitEnrollment(formData: FormData, token: string) {
     // BACKEND_TODO.md). With the flag off none of these keys are in formData, so the
     // payload below is unchanged.
     const extra: Record<string, unknown> = {};
-    for (const key of ["classMode", "preferredTime", "preferredDays", "preferredStartDate", "dateOfBirth"]) {
+    for (const key of ["highestQualification", "classMode", "preferredTime", "preferredDays", "preferredStartDate", "dateOfBirth"]) {
       const value = formData.get(`data[${key}]`);
       if (typeof value === "string" && value !== "") {
         extra[key] = key === "preferredDays" ? value.split(",") : value;

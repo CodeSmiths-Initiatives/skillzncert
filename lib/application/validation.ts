@@ -83,6 +83,7 @@ export function validateApplication(form: ApplicationForm, files: ApplicationFil
   };
 
   if (NEW_FEATURES_ENABLED) {
+    e.highestQualification = form.highestQualification ? undefined : "Select your highest academic qualification.";
     e.classMode = form.classMode ? undefined : "Choose how you'll attend classes.";
     e.preferredTime = form.preferredTime ? undefined : "Choose a time of day.";
     e.preferredDays = form.preferredDays.length >= 2 ? undefined : "Pick at least two days.";

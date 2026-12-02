@@ -28,6 +28,7 @@ export type PreferredTime = "Morning Batch" | "Noon Batch" | "Evening Batch";
 export type WeekDay = "Mon" | "Tue" | "Wed" | "Thu" | "Fri" | "Sat";
 
 export type NewApplicationFields = {
+  highestQualification: string;
   classMode: ClassMode | "";
   preferredTime: PreferredTime | "";
   preferredDays: WeekDay[];
