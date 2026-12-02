@@ -265,17 +265,6 @@ export function getInstallmentAmount(
 }
 
 /**
- * Checks if a plan requires installment payments
- *
- * @param planId - The plan identifier
- * @returns True if plan has multiple installments
- */
-export function hasInstallments(planId: string): boolean {
-  const plan = getPlanByIdAndType(planId);
-  return plan ? plan.installments.count > 1 : false;
-}
-
-/**
  * Gets the number of remaining installments after a specific installment
  *
  * @param planId - The plan identifier
