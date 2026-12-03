@@ -1,122 +1,91 @@
 "use client";
 
-import { AuthLayout } from "@/components/layout/AuthLayout";
-import { FormField } from "@/components/form/FormField";
-import { useToast } from "@/components/toast/ToastContext";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import Image from "next/image";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { ArrowLeft, KeyRound, Mail } from "lucide-react";
 import { forgotPasswordAction } from "@/actions/auth/forgot-password.actions";
+import { AuthField } from "@/components/form/AuthField";
+import { FormAlert } from "@/components/form/FormAlert";
+import { useToast } from "@/components/toast/ToastContext";
+import { Button } from "@/components/ui/button";
+import { validateEmail } from "@/lib/auth/validation";
+import { AuthHeading } from "./AuthHeading";
 
 export default function ForgotPassword() {
-  const router = useRouter();
-  const { showToast } = useToast();
-  const [isPending, startTransition] = useTransition();
+	const router = useRouter();
+	const { showToast } = useToast();
+	const [isPending, startTransition] = useTransition();
 
-  const [email, setEmail] = useState("");
-  const [error, setError] = useState<string | undefined>();
-  const [touched, setTouched] = useState(false);
+	const [email, setEmail] = useState("");
+	const [touched, setTouched] = useState(false);
+	const [formError, setFormError] = useState<string | null>(null);
+	const error = validateEmail(email);
 
-  /* ---------------- VALIDATION ---------------- */
-  const validate = () => {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+	const submit = (e: React.FormEvent) => {
+		e.preventDefault();
+		setTouched(true);
+		setFormError(null);
+		if (error) return;
 
-    if (!email) {
-      setError("Email address is required");
-      return false;
-    }
+		startTransition(async () => {
+			const result = await forgotPasswordAction(email.trim());
 
-    if (!emailRegex.test(email)) {
-      setError("Please enter a valid email address");
-      return false;
-    }
+			if (!result.success) {
+				setFormError(result.message ?? "We couldn't send the reset code. Please try again.");
+				return;
+			}
 
-    setError(undefined);
-    return true;
-  };
+			showToast({
+				type: "success",
+				title: "Check your email",
+				description: "If an account exists for that email, we've sent a reset code.",
+			});
+			router.push("/forgetPassword/otp");
+		});
+	};
 
-  /* ---------------- SUBMIT ---------------- */
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
+	return (
+		<>
+			<AuthHeading
+				icon={<KeyRound className="size-[22px]" />}
+				title="Reset password"
+				lead="Enter the email you registered with and we'll send you a reset code."
+			/>
 
-    if (!validate()) {
-      showToast({
-        type: "error",
-        title: "Invalid email",
-        description: "Please enter a valid registered email address.",
-      });
-      return;
-    }
+			<form noValidate onSubmit={submit} className="flex flex-col gap-[15px]">
+				{formError && <FormAlert>{formError}</FormAlert>}
 
-    startTransition(async () => {
-      const result = await forgotPasswordAction(email);
+				<AuthField
+					label="Email address"
+					icon={Mail}
+					type="email"
+					autoComplete="email"
+					autoCapitalize="none"
+					spellCheck={false}
+					value={email}
+					error={touched ? error : undefined}
+					onChange={(e) => {
+						setEmail(e.target.value);
+						setFormError(null);
+					}}
+					onBlur={() => setTouched(true)}
+				/>
 
-      if (!result.success) {
-        showToast({
-          type: "error",
-          title: "Request failed",
-          description: result.message,
-        });
-        return;
-      }
+				<Button type="submit" size="lg" className="w-full" loading={isPending}>
+					{isPending ? "Sending code…" : "Send reset code"}
+				</Button>
 
-      showToast({
-        type: "success",
-        title: "Check your email",
-        description: "If an account exists, a reset link has been sent.",
-      });
-
-      // Optional redirect
-      router.push("/forgetPassword/otp");
-    });
-  };
-
-  return (
-    <AuthLayout imageSrc="/static/images/auth_image.png">
-      {/* HEADER */}
-      <div className="text-center mb-6">
-        <Image
-          src="/static/images/logo1.svg"
-          alt="Logo"
-          width={50}
-          height={20}
-          className="mx-auto mb-2"
-          unoptimized
-        />
-        <h1 className="text-2xl font-bold text-black">Forgot Password</h1>
-        <p className="text-sm text-gray-600">
-          Enter your registered email to receive an OTP
-        </p>
-      </div>
-
-      {/* FORM */}
-      <form onSubmit={submit} className="space-y-4">
-        <FormField label="Email Address" error={touched ? error : undefined}>
-          <Input
-            type="email"
-            placeholder="mail@website.com"
-            value={email}
-            autoComplete="email"
-            onChange={(e) => setEmail(e.target.value)}
-            onBlur={() => setTouched(true)}
-          />
-        </FormField>
-
-        <Button disabled={isPending} className="w-full">
-          {isPending ? "Sending OTP..." : "Send OTP"}
-        </Button>
-      </form>
-
-      {/* FOOTER */}
-      <p className="text-center text-sm mt-4">
-        Remember your password?{" "}
-        <Link href="/login" className="text-teal-500 font-medium">
-          Login
-        </Link>
-      </p>
-    </AuthLayout>
-  );
+				<div className="flex items-center justify-between gap-3 text-[13.5px]">
+					<Link href="/login" className="inline-flex items-center gap-1 font-semibold text-brand hover:underline">
+						<ArrowLeft aria-hidden className="size-4" />
+						Back to login
+					</Link>
+					<Link href="/forgetPassword/otp" className="font-semibold text-brand hover:underline">
+						I have a code
+					</Link>
+				</div>
+			</form>
+		</>
+	);
 }

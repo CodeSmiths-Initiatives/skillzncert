@@ -21,15 +21,23 @@
 import {
   ONLINE_PAYMENT_PLANS,
   SIWES_PAYMENT_PLANS,
+  getStaticPlanById,
   type PaymentPlanConfig,
 } from "@/lib/payment-plans";
+
+type PlanType = "online" | "siwes" | "postSecondary";
 import type { CreatePaymentDueInput } from "@/lib/services/payment-due.service";
 
 /**
  * Helper function to get plan from either ONLINE or SIWES plans
  * Detects SIWES plans by "-siwes" suffix in planId
  */
-function getPlanByIdAndType(planId: string): PaymentPlanConfig | null {
+function getPlanByIdAndType(planId: string, planType?: PlanType): PaymentPlanConfig | null {
+  // With an explicit plan type (online / siwes / postSecondary), resolve within that
+  // category: Post Secondary ids ("gold") would otherwise resolve to the Online plans.
+  if (planType) {
+    return getStaticPlanById(planId.replace("-siwes", "").toLowerCase(), planType);
+  }
   const isSiwes = planId.includes("-siwes");
   const plans = isSiwes ? SIWES_PAYMENT_PLANS : ONLINE_PAYMENT_PLANS;
 
@@ -73,8 +81,9 @@ export interface PaymentSchedule {
 export function calculatePaymentSchedule(
   planId: string,
   startDate: Date = new Date(),
+  planType?: PlanType,
 ): PaymentSchedule | null {
-  const plan = getPlanByIdAndType(planId);
+  const plan = getPlanByIdAndType(planId, planType);
 
   if (!plan) {
     console.error(`Unknown plan ID: ${planId}`);
@@ -147,6 +156,7 @@ export function generatePaymentDues(params: {
   emailAddress: string;
   startDate?: Date;
   skipFirstInstallment?: boolean; // Set to true if first payment is already made
+  planType?: PlanType; // Resolve the plan within its own category
 }): CreatePaymentDueInput[] {
   const {
     planId,
@@ -156,9 +166,10 @@ export function generatePaymentDues(params: {
     emailAddress,
     startDate = new Date(),
     skipFirstInstallment = false,
+    planType,
   } = params;
 
-  const schedule = calculatePaymentSchedule(planId, startDate);
+  const schedule = calculatePaymentSchedule(planId, startDate, planType);
 
   if (!schedule) {
     console.error(`Failed to generate payment schedule for plan: ${planId}`);
@@ -251,17 +262,6 @@ export function getInstallmentAmount(
   return installmentNumber === 1
     ? plan.installments.firstPayment
     : plan.installments.subsequentPayment;
-}
-
-/**
- * Checks if a plan requires installment payments
- *
- * @param planId - The plan identifier
- * @returns True if plan has multiple installments
- */
-export function hasInstallments(planId: string): boolean {
-  const plan = getPlanByIdAndType(planId);
-  return plan ? plan.installments.count > 1 : false;
 }
 
 /**

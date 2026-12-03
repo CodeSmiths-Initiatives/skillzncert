@@ -111,6 +111,8 @@ export interface AuditLogQuery {
   entityId?: string;
   /** Filter by severity */
   severity?: AuditSeverity;
+  /** Free-text search in description / user name (Module 7) */
+  search?: string;
   /** Pagination: page number (1-based) */
   page?: number;
   /** Pagination: items per page */

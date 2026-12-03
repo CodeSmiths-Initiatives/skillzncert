@@ -3,6 +3,8 @@
 import { cookies } from "next/headers";
 import { updateEnrollmentPayment } from "@/lib/services/enrollment.service";
 import { assignBatchToEnrollee } from "@/lib/services/batch.service";
+import { getAuthUser } from "@/lib/auth/get-auth-user";
+import { isAdmin } from "@/lib/auth/roles";
 
 /**
  * Mark Enrollment as Paid with Automatic Batch Assignment
@@ -38,6 +40,13 @@ export async function markEnrollmentPaidAction(data: {
     return { success: false, message: "Unauthorized" };
   }
 
+  // Server actions are callable from the browser: only admins may mark an enrollment paid
+  // by hand. Students are marked paid by verifyPlanPaymentAction after Paystack confirms.
+  const { user } = await getAuthUser();
+  if (!user || !isAdmin(user)) {
+    return { success: false, message: "Only administrators can mark an enrollment as paid." };
+  }
+
   if (!data.documentId) {
     return {
       success: false,
@@ -61,10 +70,6 @@ export async function markEnrollmentPaidAction(data: {
         batchName = batchAssignment.batchName;
       } else {
         batchName = batchAssignment.batchName;
-        console.log(
-          `[MarkPaidAction] Assigned to ${batchName}:`,
-          batchAssignment.message
-        );
       }
     }
 

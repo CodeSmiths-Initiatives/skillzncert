@@ -250,3 +250,48 @@ export function formatChangePercentage(
   const sign = change > 0 ? "+" : "";
   return `${includeSign ? sign : ""}${change.toFixed(1)}%`;
 }
+
+/* ---------------- Module 7: monthly trends for the overview chart ---------------- */
+export type MonthlyTrend = { month: string; label: string; enrolments: number; payments: number; revenue: number };
+
+async function countBetween(token: string, collection: string, field: string, from: Date, to: Date): Promise<number> {
+  const params = new URLSearchParams({
+    [`filters[${field}][$gte]`]: from.toISOString(),
+    [`filters[${field}][$lt]`]: to.toISOString(),
+    "pagination[pageSize]": "1",
+  });
+  const res = await fetch(`${process.env.STRAPI_URL}/api/${collection}?${params.toString()}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`${collection} count failed: ${res.status}`);
+  const json = await res.json();
+  return json?.meta?.pagination?.total ?? 0;
+}
+
+/** Enrolments and payments per month for the last `months` months (count queries + payment sums). */
+export async function fetchMonthlyTrends(
+  token: string,
+  payments: { paymentDate: string; amount: number }[],
+  months = 6
+): Promise<MonthlyTrend[]> {
+  const now = new Date();
+  const result: MonthlyTrend[] = [];
+  for (let i = months - 1; i >= 0; i--) {
+    const from = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const to = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+    const enrolments = await countBetween(token, "enrollments", "createdAt", from, to);
+    const inMonth = payments.filter((p) => {
+      const d = new Date(p.paymentDate);
+      return d >= from && d < to;
+    });
+    result.push({
+      month: `${from.getFullYear()}-${String(from.getMonth() + 1).padStart(2, "0")}`,
+      label: from.toLocaleDateString("en-GB", { month: "short" }),
+      enrolments,
+      payments: inMonth.length,
+      revenue: inMonth.reduce((s, p) => s + Number(p.amount || 0), 0),
+    });
+  }
+  return result;
+}

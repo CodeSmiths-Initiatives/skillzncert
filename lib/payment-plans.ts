@@ -62,7 +62,7 @@ export const ONLINE_PAYMENT_PLANS: Record<string, PaymentPlanConfig> = {
     description: "Enhanced training package with substantial discounts",
     features: [
       // "45% on Discount Training Fee.",
-      "115 months validity on both CCNA and Cybersecurity Associate certification exams vouchers.",
+      "15 months validity on both CCNA and Cybersecurity Associate certification exams vouchers.",
       "1 year after training support.",
       "Exit package",
     ],

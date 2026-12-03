@@ -1,10 +1,15 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { useTransition } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
-import { Steps } from "@/components/ui/step";
+import { ArrowRight, Check, Clock, CreditCard, FileUp, GraduationCap, LogOut, ShieldCheck, UserRound, Users } from "lucide-react";
+import { BrandMark } from "@/components/brand/BrandMark";
+import { Button } from "@/components/ui/button";
+import { logoutFromClient } from "@/lib/auth/client-logout";
+import { withPlanIntent, type PlanIntent } from "@/lib/plan-intent";
+import { cn } from "@/lib/utils";
 
 /* ---------- Types ---------- */
 
@@ -16,157 +21,196 @@ type EnrollmentStatus = {
 type Props = {
   userName: string;
   enrollmentStatus: EnrollmentStatus;
+  /** Plan picked on the landing page, passed on to onboarding/payment. */
+  planIntent?: PlanIntent;
 };
 
-/* ---------- Component ---------- */
+const STEPS = [
+  { title: "Personal information", sub: "Category, contact details and address", icon: UserRound },
+  { title: "Education details", sub: "Academic background, NetAcad and free data line", icon: GraduationCap },
+  { title: "Document upload", sub: "Passport photograph and school ID", icon: FileUp },
+  { title: "Payment & review", sub: "Check your details and choose a plan", icon: CreditCard },
+];
 
-export default function ApplicationLanding({
-  userName,
-  enrollmentStatus,
-}: Props) {
+/** Application status hub (student portal design, s-landing). */
+export default function ApplicationLanding({ userName, enrollmentStatus, planIntent = {} }: Props) {
   const router = useRouter();
+  const [loggingOut, startLogout] = useTransition();
 
-  /* ------------------------------------------------
-   * 🔑 DERIVED BUSINESS FLAGS (single source of truth)
-   * ------------------------------------------------ */
+  /* Same routing logic as before: no enrollment → onboarding, unpaid → payment, paid → dashboard */
   const hasEnrollment = enrollmentStatus.exists;
   const paymentDone = enrollmentStatus.isPaymentDone;
-
-  const showOnboarding = !hasEnrollment;
   const showPayment = hasEnrollment && !paymentDone;
   const showDashboard = hasEnrollment && paymentDone;
 
-  /* ------------------------------------------------
-   * 🪜 STEP STATUS MAPPING (future-proof)
-   * ------------------------------------------------ */
-  const stepStatus = {
-    step1: hasEnrollment ? "done" : "pending",
-    step2: hasEnrollment ? "done" : "pending",
-    step3: hasEnrollment ? "done" : "pending",
-    step4: showPayment
-      ? "pending"
-      : showDashboard
-      ? "done"
-      : "pending",
-  } as const;
+  // Steps 1–3 are done once the application is submitted; step 4 once payment is confirmed
+  const done = [hasEnrollment, hasEnrollment, hasEnrollment, showDashboard];
+  const completed = done.filter(Boolean).length;
+  const pct = Math.round((completed / STEPS.length) * 100);
+  const nextIndex = done.findIndex((d) => !d);
 
-  /* ------------------------------------------------
-   * 🎯 CTA CONFIG (no conditional JSX later)
-   * ------------------------------------------------ */
   const cta = {
-    label: showPayment
-      ? "Proceed to Payment"
-      : showDashboard
-      ? "Go to Dashboard"
-      : "Start Application",
-    path: showPayment
-      ? "/payment"
-      : showDashboard
-      ? "/dashboard"
-      : "/onboarding",
+    label: showPayment ? "Choose a plan & pay" : showDashboard ? "Go to my dashboard" : "Start application",
+    path: showPayment ? withPlanIntent("/payment", planIntent) : showDashboard ? "/dashboard" : withPlanIntent("/onboarding", planIntent),
   };
 
-  /* ------------------------------------------------
-   * 🖼️ UI
-   * ------------------------------------------------ */
   return (
-    <div className="relative min-h-screen overflow-hidden bg-gradient-to-br from-[#0b3c42] via-[#1b6b73] to-[#51A8B1]">
-      {/* Decorative blobs */}
-      <div className="absolute -top-40 -left-40 w-[500px] h-[500px] bg-white/10 rounded-full blur-3xl" />
-      <div className="absolute top-1/3 -right-40 w-[500px] h-[500px] bg-white/10 rounded-full blur-3xl" />
-
-      <div className="relative z-10 min-h-screen flex items-center justify-center px-6">
-        <motion.div
-          initial={{ opacity: 0, y: 40 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, ease: "easeOut" }}
-          className="w-full max-w-4xl bg-white rounded-3xl shadow-2xl p-10 md:p-14"
+    <div className="min-h-screen bg-background">
+      {/* Top bar */}
+      <header className="sticky top-0 z-30 flex h-[70px] items-center gap-4 border-b border-line bg-glass px-4 backdrop-blur-md sm:px-8">
+        <BrandMark subtitle="Student Portal" />
+        <Button
+          variant="outline"
+          size="sm"
+          className="ml-auto"
+          loading={loggingOut}
+          onClick={() =>
+            startLogout(async () => {
+              await logoutFromClient();
+              router.push("/login");
+              router.refresh();
+            })
+          }
         >
-          {/* Header */}
-          <div className="text-center mb-10">
-            <Image
-              src="/static/images/logo1.svg"
-              alt="Logo"
-              width={70}
-              height={24}
-              className="mx-auto mb-4"
-              priority
-              unoptimized
-            />
+          {!loggingOut && <LogOut />} Log out
+        </Button>
+      </header>
 
-            <h1 className="text-3xl md:text-4xl font-bold text-gray-900">
-              Welcome, <span className="text-[#51A8B1]">{userName}</span>
-            </h1>
-
-            <p className="mt-3 text-gray-600 max-w-xl mx-auto">
-              Review your application progress and continue where you left off.
-            </p>
+      {/* Hero */}
+      <section className="relative overflow-hidden bg-[radial-gradient(120%_140%_at_0%_0%,#0f3d42_0%,#0b2e32_55%,#092427_100%)] px-6 pb-[120px] pt-[46px] text-white">
+        <div aria-hidden className="absolute inset-y-0 right-0 hidden w-[52%] md:block">
+          <Image src="/static/images/hero-photo.jpg" alt="" fill priority sizes="52vw" className="object-cover object-[55%_22%]" />
+          <div className="absolute inset-0 bg-[linear-gradient(90deg,#0b2e32_0%,rgba(11,46,50,.55)_25%,rgba(11,46,50,.12)_55%,rgba(11,46,50,0)_75%)]" />
+        </div>
+        <div aria-hidden className="brand-stripe absolute inset-x-0 bottom-0 h-1" />
+        <div className="relative mx-auto max-w-[1132px]">
+          <span className="inline-flex items-center gap-[7px] rounded-full border border-white/25 bg-white/15 px-3 py-1.5 text-xs font-bold backdrop-blur-md">
+            <span aria-hidden className={cn("size-[7px] rounded-full", showPayment ? "bg-[#ff6b6b]" : "bg-[#5ec4c9]")} />
+            {showDashboard ? "Enrolled" : showPayment ? "Payment pending" : "Application portal"}
+          </span>
+          <h1 className="mb-2 mt-3.5 text-[clamp(28px,3.4vw,42px)] font-bold tracking-[-1px]">
+            Welcome, <span className="text-[#9fd6db]">{userName}</span> 👋
+          </h1>
+          <p className="max-w-[560px] text-[15.5px] opacity-90">
+            {showDashboard
+              ? "Your enrolment is complete. Head to your dashboard for classes and payments."
+              : showPayment
+                ? "Your application is in. Choose a plan and pay to secure your place."
+                : "Review your application progress and continue where you left off."}
+          </p>
+          <div className="mt-[22px] max-w-[420px] rounded-[14px] border border-white/20 bg-white/10 px-4 py-3.5 backdrop-blur-md">
+            <div className="mb-2 flex justify-between text-[13px]">
+              <span>
+                {completed} of {STEPS.length} steps completed
+              </span>
+              <b>{pct}%</b>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-white/20" role="progressbar" aria-label="Application progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+              <i className="block h-full rounded-full bg-gradient-to-r from-[#5ec4c9] to-brand transition-[width] duration-700" style={{ width: `${pct}%` }} />
+            </div>
           </div>
+        </div>
+      </section>
 
-          {/* Content */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
-            {/* Left */}
-            <div className="space-y-4 text-sm text-gray-700">
-              <p className="flex items-center gap-2">
-                <span className="text-[#51A8B1] font-bold">✔</span>
-                Secure and confidential application
-              </p>
-              <p className="flex items-center gap-2">
-                <span className="text-[#51A8B1] font-bold">✔</span>
-                Reviewed by certified professionals
-              </p>
-              <p className="flex items-center gap-2">
-                <span className="text-[#51A8B1] font-bold">✔</span>
-                Limited seats available
-              </p>
+      {/* Card */}
+      <main className="relative mx-auto -mt-24 max-w-[1180px] px-4 pb-12 sm:px-6">
+        <div className="overflow-hidden rounded-card border border-line bg-surface shadow-soft">
+          <div aria-hidden className="brand-stripe h-1" />
+          <div className="grid lg:grid-cols-[1fr_340px]">
+            {/* Steps */}
+            <section className="px-6 py-7 sm:px-8" aria-labelledby="steps-title">
+              <h2 id="steps-title" className="text-xl font-bold tracking-[-.4px] text-ink">
+                Application steps
+              </h2>
+              <p className="mb-5 mt-1 text-[13px] text-ink-3">Complete each step in order. Your progress is saved as you go.</p>
+              <ol className="flex flex-col gap-3">
+                {STEPS.map((s, i) => {
+                  const isDone = done[i];
+                  const isNext = i === nextIndex;
+                  const Icon = s.icon;
+                  return (
+                    <li
+                      key={s.title}
+                      className={cn(
+                        "flex items-center gap-4 rounded-2xl border px-4 py-3.5",
+                        isDone ? "border-line bg-surface" : isNext ? "border-brand bg-brand-soft shadow-[0_0_0_4px_rgba(26,92,99,.08)]" : "border-line bg-surface-2"
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "grid size-10 shrink-0 place-items-center rounded-full",
+                          isDone ? "bg-brand text-white" : isNext ? "border-2 border-brand bg-surface text-brand" : "bg-line-2 text-ink-3"
+                        )}
+                      >
+                        {isDone ? <Check className="size-5" strokeWidth={3} aria-hidden /> : <Icon className="size-[18px]" aria-hidden />}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold uppercase tracking-[.5px] text-ink-3">{i === STEPS.length - 1 ? "Final step" : `Step ${i + 1}`}</p>
+                        <p className="font-semibold text-ink">{s.title}</p>
+                        <p className="text-[13px] text-ink-3">{s.sub}</p>
+                      </div>
+                      <span
+                        className={cn(
+                          "shrink-0 rounded-full px-2.5 py-1 text-xs font-bold",
+                          isDone ? "bg-brand-soft text-brand-ink" : isNext ? "bg-accent-red-soft text-accent-red" : "bg-line-2 text-ink-3"
+                        )}
+                      >
+                        {isDone ? "Done" : isNext ? "Up next" : "Pending"}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
 
-              <div className="mt-6 rounded-xl bg-[#f0fbfc] p-4 text-gray-700">
-                ⏱ Estimated completion time: <strong>5–7 minutes</strong>
+            {/* Side */}
+            <aside className="flex flex-col gap-4 border-t border-line bg-surface-2 px-7 py-7 lg:border-l lg:border-t-0" aria-label="Next step">
+              <div
+                className="relative mx-auto grid size-[150px] place-items-center rounded-full"
+                style={{ background: `conic-gradient(var(--brand) ${pct * 3.6}deg, var(--line-2) 0deg)` }}
+                aria-hidden
+              >
+                <div className="absolute inset-3 rounded-full bg-surface-2" />
+                <div className="relative text-center">
+                  <b className="block text-3xl leading-none text-ink">{pct}%</b>
+                  <small className="text-xs text-ink-3">complete</small>
+                </div>
               </div>
-            </div>
-
-            {/* Right: Steps */}
-            <div className="rounded-2xl border border-gray-200 p-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                Application Steps
-              </h3>
-
-              <ul className="space-y-3 text-sm">
-                <Steps
-                  label="Personal Information"
-                  step="Step 1"
-                  status={stepStatus.step1}
-                />
-                <Steps
-                  label="Education Details"
-                  step="Step 2"
-                  status={stepStatus.step2}
-                />
-                <Steps
-                  label="Document Upload"
-                  step="Step 3"
-                  status={stepStatus.step3}
-                />
-                <Steps
-                  label="Payment & Review"
-                  step="Final"
-                  status={stepStatus.step4}
-                />
+              <div className="text-center">
+                <small className="block text-[11px] font-bold uppercase tracking-[.8px] text-ink-3">{nextIndex === -1 ? "All done" : "Next step"}</small>
+                <b className="text-[15px] text-ink">{nextIndex === -1 ? "You're enrolled" : STEPS[nextIndex].title}</b>
+              </div>
+              <Button asChild size="lg" className="w-full">
+                <Link href={cta.path} replace>
+                  {cta.label} <ArrowRight />
+                </Link>
+              </Button>
+              {!showDashboard && (
+                <div className="flex items-center justify-center gap-2.5 rounded-xl border border-dashed border-[#b8d3d5] bg-surface px-4 py-3 text-[13px] text-ink-2">
+                  <Clock className="size-4" aria-hidden />
+                  <span>
+                    Estimated time: <b className="text-ink">5–7 minutes</b>
+                  </span>
+                </div>
+              )}
+              <ul className="flex flex-col gap-2.5 text-[13px] text-ink-2">
+                <li className="flex items-center gap-3">
+                  <span className="grid size-[30px] place-items-center rounded-[9px] bg-brand-soft text-brand-ink"><ShieldCheck className="size-4" aria-hidden /></span>
+                  Secure and confidential
+                </li>
+                <li className="flex items-center gap-3">
+                  <span className="grid size-[30px] place-items-center rounded-[9px] bg-brand-soft text-brand-ink"><Check className="size-4" aria-hidden /></span>
+                  Reviewed by certified professionals
+                </li>
+                <li className="flex items-center gap-3">
+                  <span className="grid size-[30px] place-items-center rounded-[9px] bg-accent-red-soft text-accent-red"><Users className="size-4" aria-hidden /></span>
+                  Limited seats for the next batch
+                </li>
               </ul>
-            </div>
+            </aside>
           </div>
-
-          {/* CTA */}
-          <div className="mt-10 text-center">
-            <Button
-              onClick={() => router.replace(cta.path)}
-              className="bg-[#51A8B1] text-white px-12 py-6 text-base font-semibold hover:bg-teal-600 transition"
-            >
-              {cta.label}
-            </Button>
-          </div>
-        </motion.div>
-      </div>
+        </div>
+      </main>
     </div>
   );
 }

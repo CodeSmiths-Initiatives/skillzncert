@@ -4,17 +4,16 @@ import { submitEnrollment } from "@/lib/services/enrollment.service";
 import { cookies } from "next/headers";
 import { logEnrollmentCreated } from "@/actions/audit/audit.actions";
 import { getAuthUser } from "@/lib/auth/get-auth-user";
+import { friendlyEnrollmentError } from "@/lib/application/enrollment-errors";
 
 export async function submitEnrollmentAction(formData: FormData) {
   const cookieStore = cookies();
   const token = (await cookieStore).get("auth_token")?.value;
 
   if (!token) {
-    return { success: false, message: "Unauthorized" };
+    return { success: false, message: friendlyEnrollmentError({ success: false, message: "Unauthorized" }) };
   }
 
-  console.log(formData);
-  
   const result = await submitEnrollment(formData, token);
 
   // Log audit trail for enrollment creation
@@ -37,6 +36,11 @@ export async function submitEnrollmentAction(formData: FormData) {
         referralCode: formData.get("data[referralCode]") as string,
       }
     );
+  }
+
+  if (!result.success) {
+    console.error("[submitEnrollmentAction]", result.message, (result as { details?: unknown }).details);
+    return { success: false, message: friendlyEnrollmentError(result) };
   }
 
   return result;

@@ -1,7 +1,9 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { AUTH_COOKIE_MAX_AGE, AUTH_COOKIE_OPTIONS } from "@/lib/auth/cookie-options";
 import { loginWithEmail } from "@/lib/services/auth.service";
+import { friendlyAuthError } from "@/lib/auth/auth-errors";
 
 export async function loginAction(data: {
   email: string;
@@ -10,32 +12,25 @@ export async function loginAction(data: {
   if (!data.email || !data.password) {
     return {
       success: false,
-      message: "Email and password are required",
+      message: "Enter your email or username and password.",
     };
   }
 
   try {
     const { jwt, user } = await loginWithEmail(data);
 
-    const cookieStore = cookies();
+    const cookieStore = await cookies();
 
-    // 🔐 JWT cookie
-    (await
-          // 🔐 JWT cookie
-          cookieStore).set({
+    // JWT cookie
+    cookieStore.set({
       name: "auth_token",
       value: jwt,
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 7,
-      // secure: process.env.NODE_ENV === "production",
+      ...AUTH_COOKIE_OPTIONS,
+      maxAge: AUTH_COOKIE_MAX_AGE,
     });
 
-    // 🔐 User metadata cookie
-    (await
-          // 🔐 User metadata cookie
-          cookieStore).set({
+    // User metadata cookie
+    cookieStore.set({
       name: "auth_user",
       value: JSON.stringify({
         documentId: user.documentId,
@@ -43,18 +38,16 @@ export async function loginAction(data: {
         id: user.id,
         email: user.email,
       }),
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 7,
-      // secure: process.env.NODE_ENV === "production",
+      ...AUTH_COOKIE_OPTIONS,
+      maxAge: AUTH_COOKIE_MAX_AGE,
     });
 
     return { success: true, user };
-  } catch (error: any) {
+  } catch (error) {
+    console.error("[loginAction]", error);
     return {
       success: false,
-      message: error.message || "Login failed",
+      message: friendlyAuthError("login", error),
     };
   }
 }

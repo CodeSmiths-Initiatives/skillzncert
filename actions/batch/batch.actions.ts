@@ -10,6 +10,9 @@
 
 "use server";
 
+import { adminReadToken } from "@/lib/auth/admin-token";
+
+import { requireAdmin } from "@/lib/auth/guards";
 import { cookies } from "next/headers";
 import {
   getBatchStatistics,
@@ -56,6 +59,8 @@ export interface BatchConfigResult {
  */
 export async function getBatchStatisticsAction(): Promise<BatchStatisticsResult> {
   try {
+    const guard = await requireAdmin();
+    if (!guard.ok) return { success: false, message: guard.message };
     const token = (await cookies()).get("auth_token")?.value;
 
     if (!token) {
@@ -65,7 +70,7 @@ export async function getBatchStatisticsAction(): Promise<BatchStatisticsResult>
       };
     }
 
-    const statistics = await getBatchStatistics(token);
+    const statistics = await getBatchStatistics(adminReadToken(token));
 
     return {
       success: true,
@@ -91,6 +96,8 @@ export async function getBatchStatisticsAction(): Promise<BatchStatisticsResult>
  */
 export async function getCurrentBatchInfoAction(): Promise<CurrentBatchInfoResult> {
   try {
+    const guard = await requireAdmin();
+    if (!guard.ok) return { success: false, message: guard.message };
     const token = (await cookies()).get("auth_token")?.value;
 
     if (!token) {
@@ -100,7 +107,7 @@ export async function getCurrentBatchInfoAction(): Promise<CurrentBatchInfoResul
       };
     }
 
-    const paidCount = await getPaidEnrollmentsCount(token);
+    const paidCount = await getPaidEnrollmentsCount(adminReadToken(token));
     const batchInfo = calculateNextBatch(paidCount);
 
     return {
@@ -154,6 +161,8 @@ export async function getPaidEnrollmentsCountAction(
   useCache: boolean = true
 ): Promise<{ success: boolean; count?: number; message?: string }> {
   try {
+    const guard = await requireAdmin();
+    if (!guard.ok) return { success: false, message: guard.message };
     const token = (await cookies()).get("auth_token")?.value;
 
     if (!token) {
@@ -163,7 +172,7 @@ export async function getPaidEnrollmentsCountAction(
       };
     }
 
-    const count = await getPaidEnrollmentsCount(token, useCache);
+    const count = await getPaidEnrollmentsCount(adminReadToken(token), useCache);
 
     return {
       success: true,

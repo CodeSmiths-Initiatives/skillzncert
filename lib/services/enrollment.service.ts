@@ -354,6 +354,32 @@ export async function submitEnrollment(formData: FormData, token: string) {
       referralCode: (formData.get("data[referralCode]") as string) || undefined,
     };
 
+    // New-feature fields (only present when NEXT_PUBLIC_ENABLE_NEW_FEATURES=true; see
+    // BACKEND_TODO.md). With the flag off none of these keys are in formData, so the
+    // payload below is unchanged.
+    const extra: Record<string, unknown> = {};
+    for (const key of ["highestQualification", "classMode", "preferredTime", "preferredDays", "preferredStartDate", "dateOfBirth"]) {
+      const value = formData.get(`data[${key}]`);
+      if (typeof value === "string" && value !== "") {
+        extra[key] = key === "preferredDays" ? value.split(",") : value;
+      }
+    }
+    const placementLetter = formData.get("files.placementLetter");
+    if (placementLetter instanceof File && placementLetter.size > 0) {
+      const letterForm = new FormData();
+      letterForm.append("files", placementLetter, placementLetter.name);
+      const letterRes = await fetch(`${process.env.STRAPI_URL}/api/upload`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: letterForm,
+      });
+      if (!letterRes.ok) {
+        return { success: false, message: "Failed to upload placement letter" };
+      }
+      extra.placementLetter = (await letterRes.json())[0]?.id;
+    }
+    if (Object.keys(extra).length) Object.assign(enrollmentData, extra);
+
     // Submit enrollment
     const res = await fetch(`${process.env.STRAPI_URL}/api/enrollments`, {
       method: "POST",
@@ -598,12 +624,9 @@ export async function updateEnrollmentData(
     const passportFile = formData.get("files.passport") as File | null;
     const schoolIdFile = formData.get("files.schoolIdCard") as File | null;
 
-    console.log("Passport file:", passportFile, "Size:", passportFile?.size);
-    console.log("School ID file:", schoolIdFile, "Size:", schoolIdFile?.size);
 
     // Upload passport if new file provided
     if (passportFile && passportFile instanceof File && passportFile.size > 0) {
-      console.log("Uploading passport...");
       const passportFormData = new FormData();
       passportFormData.append("files", passportFile, passportFile.name);
 
@@ -615,18 +638,15 @@ export async function updateEnrollmentData(
         body: passportFormData,
       });
 
-      console.log("Passport upload response:", passportRes.status);
 
       if (passportRes.ok) {
         const passportUploaded = await passportRes.json();
         updateData.passport = passportUploaded[0]?.id;
-        console.log("Passport uploaded, ID:", updateData.passport);
       }
     }
 
     // Upload school ID card if new file provided
     if (schoolIdFile && schoolIdFile instanceof File && schoolIdFile.size > 0) {
-      console.log("Uploading school ID...");
       const schoolIdFormData = new FormData();
       schoolIdFormData.append("files", schoolIdFile, schoolIdFile.name);
 
@@ -638,12 +658,10 @@ export async function updateEnrollmentData(
         body: schoolIdFormData,
       });
 
-      console.log("School ID upload response:", schoolIdRes.status);
 
       if (schoolIdRes.ok) {
         const schoolIdUploaded = await schoolIdRes.json();
         updateData.schoolIdCard = schoolIdUploaded[0]?.id;
-        console.log("School ID uploaded, ID:", updateData.schoolIdCard);
       }
     }
 

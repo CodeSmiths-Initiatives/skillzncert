@@ -80,9 +80,10 @@ export function hasPermission(
 }
 
 /**
- * Check if user is admin
- * @param user - Authenticated user
- * @returns true if user is admin
+ * Check if user is admin.
+ * Only pass a user that came from getVerifiedUser()/getAuthUser() on the server (identity
+ * verified with Strapi via the token). Never pass data from the auth_user cookie or the
+ * client. The rule is still "user id is in ADMIN_USER_IDS".
  */
 export function isAdmin(user: AuthUser | null): boolean {
   return getUserRole(user) === "admin";

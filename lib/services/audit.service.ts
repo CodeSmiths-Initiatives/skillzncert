@@ -152,6 +152,13 @@ export async function getAuditLogs(
     params.append("filters[severity][$eq]", query.severity);
   }
 
+  if (query.search && query.search.trim()) {
+    const q = query.search.trim();
+    params.append("filters[$or][0][description][$containsi]", q);
+    params.append("filters[$or][1][userName][$containsi]", q);
+    params.append("filters[$or][2][userEmail][$containsi]", q);
+  }
+
   if (query.startDate) {
     params.append("filters[createdAt][$gte]", query.startDate);
   }

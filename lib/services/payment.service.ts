@@ -132,6 +132,78 @@ export async function createPayment(
   };
 }
 
+/**
+ * Finds a payment by its Paystack reference (used to make verification idempotent).
+ * Throws if Strapi can't be reached, so callers never mistake an error for "not found".
+ */
+export async function fetchPaymentByReference(
+  reference: string,
+  token: string
+): Promise<PaymentData | null> {
+  const res = await fetch(
+    `${process.env.STRAPI_URL}/api/payments?filters[reference][$eq]=${encodeURIComponent(reference)}&pagination[pageSize]=1`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    }
+  );
+  if (!res.ok) throw new Error(`Payment lookup failed: ${res.status}`);
+  const json = await res.json();
+  return (json?.data?.[0] as PaymentData | undefined) ?? null;
+}
+
+export type PaymentsPageQuery = {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  planId?: string;
+  from?: string; // yyyy-mm-dd
+  to?: string; // yyyy-mm-dd
+};
+
+export type PaymentsPage = {
+  data: PaymentData[];
+  pagination: { page: number; pageSize: number; pageCount: number; total: number };
+};
+
+/** Admin payment history, paged and filtered in Strapi (not in the browser). */
+export async function fetchPaymentsPage(token: string, q: PaymentsPageQuery): Promise<PaymentsPage> {
+  const params = new URLSearchParams();
+  const page = Math.max(1, Math.floor(q.page ?? 1));
+  const pageSize = Math.min(100, Math.max(5, Math.floor(q.pageSize ?? 20)));
+  params.set("pagination[page]", String(page));
+  params.set("pagination[pageSize]", String(pageSize));
+  params.set("sort", "paymentDate:desc");
+  params.set("populate[enrollment][fields][0]", "firstName");
+  params.set("populate[enrollment][fields][1]", "lastName");
+  if (q.planId) params.set("filters[planId][$eq]", q.planId);
+  if (q.from) params.set("filters[paymentDate][$gte]", q.from);
+  if (q.to) params.set("filters[paymentDate][$lte]", q.to);
+  const search = q.search?.trim();
+  if (search) {
+    params.set("filters[$or][0][emailAddress][$containsi]", search);
+    params.set("filters[$or][1][reference][$containsi]", search);
+    params.set("filters[$or][2][planName][$containsi]", search);
+    params.set("filters[$or][3][enrollment][firstName][$containsi]", search);
+    params.set("filters[$or][4][enrollment][lastName][$containsi]", search);
+  }
+  const res = await fetch(`${process.env.STRAPI_URL}/api/payments?${params.toString()}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Payments page failed: ${res.status}`);
+  const json = await res.json();
+  return {
+    data: (json?.data ?? []) as PaymentData[],
+    pagination: {
+      page: json?.meta?.pagination?.page ?? page,
+      pageSize: json?.meta?.pagination?.pageSize ?? pageSize,
+      pageCount: json?.meta?.pagination?.pageCount ?? 0,
+      total: json?.meta?.pagination?.total ?? 0,
+    },
+  };
+}
+
 export async function fetchPaymentsByEnrollment(
   enrollmentDocumentId: string,
   token: string

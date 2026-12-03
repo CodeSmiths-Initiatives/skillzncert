@@ -1,160 +1,133 @@
 "use client";
 
-import { useSearchParams, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { AuthLayout } from "@/components/layout/AuthLayout";
-import { FormField } from "@/components/form/FormField";
-import { PasswordInput } from "@/components/form/PasswordInput";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { useToast } from "@/components/toast/ToastContext";
-import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Hash, Lock, ShieldCheck } from "lucide-react";
 import { resetPasswordAction } from "@/actions/auth/reset-password.actions";
+import { AuthField } from "@/components/form/AuthField";
+import { FormAlert } from "@/components/form/FormAlert";
+import { PasswordRules } from "@/components/form/PasswordRules";
+import { useToast } from "@/components/toast/ToastContext";
+import { Button } from "@/components/ui/button";
+import { MESSAGES, PASSWORD_REGEX, hasErrors, type FieldErrors } from "@/lib/auth/validation";
+import { AuthHeading } from "./AuthHeading";
 
-export default function ResetPassword() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const { showToast } = useToast();
-  const [isPending, startTransition] = useTransition();
+type Field = "code" | "password" | "confirmPassword";
 
-  // Code from URL OR manual input
-  const urlCode = searchParams.get("code") || "";
+/** Reset with the code from the email (Strapi /auth/reset-password). The code can arrive via ?code=. */
+export default function ResetWithCode({ initialCode = "" }: { initialCode?: string }) {
+	const router = useRouter();
+	const { showToast } = useToast();
+	const [isPending, startTransition] = useTransition();
 
-  const [form, setForm] = useState({
-    code: urlCode,
-    password: "",
-    confirmPassword: "",
-  });
+	const [form, setForm] = useState({ code: initialCode, password: "", confirmPassword: "" });
+	const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
+	const [formError, setFormError] = useState<string | null>(null);
 
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [touched, setTouched] = useState<Record<string, boolean>>({});
+	const errors: FieldErrors<Field> = {
+		code: form.code.trim() ? undefined : MESSAGES.code,
+		password: PASSWORD_REGEX.test(form.password) ? undefined : MESSAGES.password,
+		confirmPassword:
+			form.confirmPassword && form.password === form.confirmPassword ? undefined : MESSAGES.confirm,
+	};
+	const show = (f: Field) => (touched[f] ? errors[f] : undefined);
+	const ok = (f: Field) => !!touched[f] && !errors[f];
 
-  /* ---------------- VALIDATION ---------------- */
-  const validate = () => {
-    const e: Record<string, string> = {};
-    const passwordRegex =
-      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&_]).{8,15}$/;
+	const submit = (e: React.FormEvent) => {
+		e.preventDefault();
+		setTouched({ code: true, password: true, confirmPassword: true });
+		setFormError(null);
+		if (hasErrors(errors)) return;
 
-    if (!form.code) e.code = "Reset code is required";
+		startTransition(async () => {
+			const result = await resetPasswordAction({
+				code: form.code.trim(),
+				password: form.password,
+				passwordConfirmation: form.confirmPassword,
+			});
 
-    if (!passwordRegex.test(form.password))
-      e.password =
-        "Password must contain uppercase, lowercase, number & special character";
+			if (!result.success) {
+				setFormError(result.message ?? "We couldn't reset your password. Please try again.");
+				return;
+			}
 
-    if (form.password !== form.confirmPassword)
-      e.confirmPassword = "Passwords do not match";
+			showToast({
+				type: "success",
+				title: "Password updated",
+				description: "You can now log in with your new password.",
+			});
+			router.push("/login");
+		});
+	};
 
-    setErrors(e);
-    return Object.keys(e).length === 0;
-  };
+	const bind = (name: Field) => ({
+		value: form[name],
+		onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+			setForm((f) => ({ ...f, [name]: e.target.value }));
+			setFormError(null);
+		},
+		onBlur: () => setTouched((t) => ({ ...t, [name]: true })),
+	});
 
-  /* ---------------- SUBMIT ---------------- */
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
+	return (
+		<>
+			<AuthHeading
+				icon={<ShieldCheck className="size-[22px]" />}
+				title="Choose a new password"
+				lead="Enter the reset code from your email, then choose a new password."
+			/>
 
-    if (!validate()) {
-      showToast({
-        type: "error",
-        title: "Invalid input",
-        description: "Please fix the highlighted fields.",
-      });
-      return;
-    }
+			<form noValidate onSubmit={submit} className="flex flex-col gap-[15px]">
+				{formError && <FormAlert>{formError}</FormAlert>}
 
-    startTransition(async () => {
-      const result = await resetPasswordAction({
-        code: form.code.trim(),
-        password: form.password,
-        passwordConfirmation: form.confirmPassword,
-      });
+				<AuthField
+					label="Reset code"
+					icon={Hash}
+					autoComplete="one-time-code"
+					autoCapitalize="none"
+					spellCheck={false}
+					error={show("code")}
+					valid={ok("code")}
+					{...bind("code")}
+				/>
+				<AuthField
+					label="New password"
+					icon={Lock}
+					type="password"
+					autoComplete="new-password"
+					revealable
+					error={show("password")}
+					valid={ok("password")}
+					{...bind("password")}
+				>
+					<PasswordRules password={form.password} />
+				</AuthField>
+				<AuthField
+					label="Confirm new password"
+					icon={ShieldCheck}
+					type="password"
+					autoComplete="new-password"
+					revealable
+					error={show("confirmPassword")}
+					valid={ok("confirmPassword")}
+					{...bind("confirmPassword")}
+				/>
 
-      if (!result.success) {
-        showToast({
-          type: "error",
-          title: "Reset failed",
-          description: result.message,
-        });
-        return;
-      }
+				<Button type="submit" size="lg" className="w-full" loading={isPending}>
+					{isPending ? "Updating password…" : "Update password"}
+				</Button>
 
-      showToast({
-        type: "success",
-        title: "Password updated",
-        description: "You can now log in with your new password.",
-      });
-
-      router.push("/login");
-    });
-  };
-
-  const bind = (name: string) => ({
-    value: (form as any)[name],
-    onChange: (e: any) =>
-      setForm({ ...form, [name]: e.target.value }),
-    onBlur: () =>
-      setTouched({ ...touched, [name]: true }),
-  });
-
-  return (
-    <AuthLayout imageSrc="/static/images/auth_image.png">
-      {/* HEADER */}
-      <div className="text-center mb-6">
-        <Image
-          src="/static/images/logo1.svg"
-          alt="Logo"
-          width={50}
-          height={20}
-          className="mx-auto mb-2"
-          unoptimized
-        />
-        <h1 className="text-2xl font-bold text-black">
-          Reset Password
-        </h1>
-        <p className="text-sm text-gray-600">
-          Enter the code and choose a new password
-        </p>
-      </div>
-
-      {/* FORM */}
-      <form onSubmit={submit} className="space-y-4">
-        <FormField
-          label="Reset Code"
-          error={touched.code ? errors.code : undefined}
-        >
-          <Input
-            placeholder="Paste the code from email"
-            {...bind("code")}
-          />
-        </FormField>
-
-        <FormField
-          label="New Password"
-          error={touched.password ? errors.password : undefined}
-        >
-          <PasswordInput
-            placeholder="New password"
-            {...bind("password")}
-          />
-        </FormField>
-
-        <FormField
-          label="Confirm Password"
-          error={
-            touched.confirmPassword
-              ? errors.confirmPassword
-              : undefined
-          }
-        >
-          <PasswordInput
-            placeholder="Confirm new password"
-            {...bind("confirmPassword")}
-          />
-        </FormField>
-
-        <Button disabled={isPending} className="w-full">
-          {isPending ? "Resetting..." : "Reset Password"}
-        </Button>
-      </form>
-    </AuthLayout>
-  );
+				<div className="flex items-center justify-between gap-3 text-[13.5px]">
+					<Link href="/login" className="inline-flex items-center gap-1 font-semibold text-brand hover:underline">
+						<ArrowLeft aria-hidden className="size-4" />
+						Back to login
+					</Link>
+					<Link href="/forgetPassword" className="font-semibold text-brand hover:underline">
+						Send a new code
+					</Link>
+				</div>
+			</form>
+		</>
+	);
 }

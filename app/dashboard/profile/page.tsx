@@ -1,6 +1,9 @@
-import { redirect } from "next/navigation";
+import { notFound } from "next/navigation";
+import { StudentProfile } from "@/features/student/profile/StudentProfile";
+import { requireDashboardUser } from "@/lib/auth/dashboard-user";
 
-export default function ProfilePage() {
-  // Redirect to main dashboard - profile is accessed via sidebar navigation
-  redirect("/dashboard");
+export default async function DashboardProfilePage() {
+  const { user, admin } = await requireDashboardUser();
+  if (admin) notFound();
+  return <StudentProfile email={user.email} />;
 }

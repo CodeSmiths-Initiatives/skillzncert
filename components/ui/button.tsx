@@ -5,28 +5,29 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-bold transition-all cursor-pointer disabled:pointer-events-none disabled:opacity-55 disabled:shadow-none [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-[17px] shrink-0 [&_svg]:shrink-0 outline-none focus-visible:ring-ring/30 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 aria-invalid:border-destructive",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        default:
+          "bg-primary text-primary-foreground shadow-[0_8px_20px_-8px_color-mix(in_srgb,var(--primary)_75%,transparent)] hover:-translate-y-px hover:brightness-90",
         destructive:
-          "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60",
+          "bg-accent-red text-white shadow-[0_8px_20px_-8px_rgba(200,30,30,.7)] hover:bg-accent-red-dark focus-visible:ring-accent-red/25",
         outline:
-          "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50",
+          "border border-line bg-surface text-ink-2 hover:border-[#9cc3c6] hover:text-brand-ink",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-secondary/80",
         ghost:
-          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
+          "text-ink-2 hover:bg-hover hover:text-ink",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-9 px-4 py-2 has-[>svg]:px-3",
-        sm: "h-8 rounded-md gap-1.5 px-3 has-[>svg]:px-2.5",
-        lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
-        icon: "size-9",
-        "icon-sm": "size-8",
-        "icon-lg": "size-10",
+        default: "h-[46px] px-[22px] has-[>svg]:px-5",
+        sm: "h-9 rounded-[10px] gap-1.5 px-3.5 text-[13px] has-[>svg]:px-3",
+        lg: "h-[52px] px-7 text-[15px] has-[>svg]:px-6",
+        icon: "size-10 rounded-[11px]",
+        "icon-sm": "size-8 rounded-lg",
+        "icon-lg": "size-12",
       },
     },
     defaultVariants: {
@@ -36,17 +37,32 @@ const buttonVariants = cva(
   }
 )
 
+function Spinner() {
+  return (
+    <span
+      aria-hidden
+      className="size-[18px] animate-spin rounded-full border-[2.5px] border-current/40 border-t-current"
+    />
+  )
+}
+
 function Button({
   className,
   variant = "default",
   size = "default",
   asChild = false,
+  loading = false,
+  disabled,
+  children,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean
+    /** Shows a spinner and disables the button. Ignored with asChild. */
+    loading?: boolean
   }) {
   const Comp = asChild ? Slot : "button"
+  const showSpinner = loading && !asChild
 
   return (
     <Comp
@@ -54,9 +70,19 @@ function Button({
       data-variant={variant}
       data-size={size}
       className={cn(buttonVariants({ variant, size, className }))}
-      suppressHydrationWarning
+      disabled={disabled || showSpinner}
+      aria-busy={showSpinner || undefined}
       {...props}
-    />
+    >
+      {showSpinner ? (
+        <>
+          <Spinner />
+          {children}
+        </>
+      ) : (
+        children
+      )}
+    </Comp>
   )
 }
 
