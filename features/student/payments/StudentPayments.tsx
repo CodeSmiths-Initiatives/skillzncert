@@ -58,7 +58,7 @@ export function StudentPayments() {
         </Panel>
       ) : (
         <div className="flex flex-col gap-5">
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
             <StatTile icon={Wallet} label="Total paid" value={naira(totalPaid)} hint="Includes processing fees" />
             <StatTile icon={Receipt} label="Plan" value={planPayment?.planName ?? "—"} hint={planPayment ? `Started ${shortDate(planPayment.paymentDate)}` : undefined} />
             <StatTile
@@ -137,7 +137,7 @@ export function StudentPayments() {
           <Panel
             title="Recent payments"
             action={
-              <Link href="/dashboard/payments/history" className="text-sm font-semibold text-brand hover:underline">
+              <Link href="/dashboard/payments/history" className="text-sm font-semibold text-brand-ink hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
                 View all
               </Link>
             }

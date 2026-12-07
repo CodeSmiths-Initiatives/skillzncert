@@ -84,7 +84,7 @@ export function Modal({
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0a1a1c]/55 backdrop-blur-sm animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0a1a1c]/55 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-sm animate-fadeIn max-sm:p-3 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       onClick={handleBackdropClick}
       role="dialog"
       aria-modal="true"
@@ -92,12 +92,12 @@ export function Modal({
     >
       <div
         ref={modalRef}
-        className={`relative w-full ${sizeClasses[size]} bg-surface text-ink border border-line rounded-[20px] shadow-pop max-h-[90vh] flex flex-col animate-slideUp`}
+        className={`relative w-full ${sizeClasses[size]} bg-surface text-ink border border-line rounded-[20px] shadow-pop max-h-[90vh] supports-[height:1dvh]:max-h-[90dvh] flex flex-col animate-slideUp`}
         tabIndex={-1}
       >
         {/* Header */}
         {(title || showCloseButton) && (
-          <div className={`flex items-center justify-between px-6 py-4 border-b rounded-t-[20px] ${headerClassName || "border-line"}`}>
+          <div className={`flex items-center justify-between gap-3 px-6 py-4 max-sm:px-5 max-sm:py-3 border-b rounded-t-[20px] ${headerClassName || "border-line"}`}>
             {title && (
               <h2
                 id="modal-title"
@@ -109,7 +109,7 @@ export function Modal({
             {showCloseButton && (
               <button
                 onClick={onClose}
-                className={`p-2 rounded-lg transition-colors ${headerClassName ? "hover:bg-white/10" : "hover:bg-hover"}`}
+                className={`grid size-9 shrink-0 place-items-center rounded-lg transition-colors pointer-coarse:size-11 ${headerClassName ? "hover:bg-white/10" : "hover:bg-hover"}`}
                 aria-label="Close"
               >
                 <X className={`h-5 w-5 ${headerClassName ? "text-white" : "text-ink-3"}`} />
@@ -119,7 +119,7 @@ export function Modal({
         )}
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto px-6 py-4">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-6 py-4 max-sm:px-5">
           {children}
         </div>
       </div>

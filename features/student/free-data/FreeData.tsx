@@ -48,7 +48,7 @@ export function FreeData() {
         </Panel>
       ) : (
         <div className="flex flex-col gap-5">
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
             <StatTile icon={Wifi} label="Delivered" value={`${delivered} of 12`} hint="5GB each month" />
             <StatTile icon={Wifi} label="Network" value={netLabel(data.network)} />
             <StatTile icon={Wifi} label="Data line" value={formatPhone(data.number)} />

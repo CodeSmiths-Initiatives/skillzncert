@@ -62,14 +62,17 @@ export function StatTile({
     violet: "bg-violet-soft text-violet",
   };
   return (
-    <div className="flex items-start gap-3.5 rounded-card border border-line bg-surface p-[18px] shadow-soft">
-      <span className={cn("grid size-11 shrink-0 place-items-center rounded-[13px]", tones[tone])}>
-        <Icon className="size-5" />
-      </span>
-      <div className="min-w-0">
-        <p className="text-[12.5px] font-semibold text-ink-3">{label}</p>
-        <p className="truncate text-xl font-bold tracking-[-.4px] text-ink">{value}</p>
-        {hint && <p className="mt-0.5 text-xs text-ink-3">{hint}</p>}
+    // Narrow tiles (two per row on phones, design .dkpis) stack the icon above the value
+    <div className="@container rounded-card border border-line bg-surface p-[18px] shadow-soft max-sm:p-3.5">
+      <div className="flex items-start gap-3.5 @max-[13rem]:flex-col @max-[13rem]:gap-2.5">
+        <span className={cn("grid size-11 shrink-0 place-items-center rounded-[13px] @max-[13rem]:size-9 @max-[13rem]:rounded-[11px]", tones[tone])}>
+          <Icon className="size-5" />
+        </span>
+        <div className="min-w-0 max-w-full">
+          <p className="text-[12.5px] font-semibold text-ink-3">{label}</p>
+          <p className="truncate text-xl font-bold tracking-[-.4px] text-ink @max-[13rem]:text-[17px]">{value}</p>
+          {hint && <p className="mt-0.5 text-xs text-ink-3">{hint}</p>}
+        </div>
       </div>
     </div>
   );

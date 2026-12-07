@@ -25,6 +25,11 @@ export function DashboardShell({ role, username, showThemeToggle, theme, notice,
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loggingOut, startLogout] = useTransition();
 
+  // Close the mobile drawer whenever the page changes (links already close it; this covers back/forward)
+  useEffect(() => {
+    setSidebarOpen(false); // eslint-disable-line react-hooks/set-state-in-effect -- sync with navigation
+  }, [pathname]);
+
   // Close the mobile drawer on Escape
   useEffect(() => {
     if (!sidebarOpen) return;
@@ -77,7 +82,7 @@ export function DashboardShell({ role, username, showThemeToggle, theme, notice,
           showThemeToggle={showThemeToggle}
           theme={theme}
         />
-        <main className="w-full max-w-[1440px] flex-1 px-4 pb-12 pt-6 sm:px-8 sm:pt-7">
+        <main className="w-full max-w-[1440px] flex-1 pb-[max(3rem,calc(env(safe-area-inset-bottom)+1.5rem))] pt-6 gutter-x [--gx:1rem] sm:pt-7 sm:[--gx:2rem]">
           {notice}
           {children}
         </main>

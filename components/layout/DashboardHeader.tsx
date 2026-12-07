@@ -20,11 +20,11 @@ export function DashboardHeader({ username, onMenuClick, showThemeToggle, theme 
   });
 
   return (
-    <header className="sticky top-0 z-20 flex h-[72px] items-center gap-4 border-b border-line bg-glass px-4 backdrop-blur-md sm:px-8">
+    <header className="sticky top-0 z-20 flex h-[72px] items-center gap-4 border-b border-line bg-glass backdrop-blur-md gutter-x [--gx:1rem] max-sm:gap-2.5 sm:[--gx:2rem]">
       <button
         type="button"
         onClick={onMenuClick}
-        className="grid size-10 place-items-center rounded-[11px] text-ink-2 hover:bg-hover lg:hidden"
+        className="grid size-10 shrink-0 place-items-center rounded-[11px] text-ink-2 hover:bg-hover pointer-coarse:size-11 lg:hidden"
         aria-label="Open menu"
       >
         <Menu className="size-6" />

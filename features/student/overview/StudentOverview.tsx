@@ -45,7 +45,7 @@ export function StudentOverview({ username }: { username: string }) {
         <div className="flex flex-wrap items-center gap-4">
           <div className="min-w-0 flex-1">
             <StatusPill tone={status.tone}>{status.text}</StatusPill>
-            <h1 className="mt-2 text-[26px] font-bold tracking-[-.6px] text-ink">Hi {name} 👋</h1>
+            <h1 className="mt-2 text-[26px] font-bold tracking-[-.6px] text-ink">Hi {name}</h1>
             <p className="mt-1 text-ink-2">
               {!enrollment
                 ? "Start your application to join the next CCNA & CyberOps track."
@@ -71,7 +71,7 @@ export function StudentOverview({ username }: { username: string }) {
       </section>
 
       {enrollment && (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
           <StatTile icon={Wallet} label="Total paid" value={pay.loading ? "…" : naira(pay.totalPaid)} />
           <StatTile
             icon={CalendarClock}
@@ -89,7 +89,7 @@ export function StudentOverview({ username }: { username: string }) {
         <Panel
           title="This week's classes"
           action={
-            <Link href="/dashboard/schedule" className="text-sm font-semibold text-brand hover:underline">
+            <Link href="/dashboard/schedule" className="text-sm font-semibold text-brand-ink hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
               Full schedule
             </Link>
           }
@@ -109,7 +109,7 @@ export function StudentOverview({ username }: { username: string }) {
         <Panel
           title="Recent payments"
           action={
-            <Link href="/dashboard/payments" className="text-sm font-semibold text-brand hover:underline">
+            <Link href="/dashboard/payments" className="text-sm font-semibold text-brand-ink hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
               Payments
             </Link>
           }

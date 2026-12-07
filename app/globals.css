@@ -133,7 +133,7 @@
   --surface-2: #f7fafa;
   --ink: #0f172a;
   --ink-2: #475569;
-  --ink-3: #94a3b8;
+  --ink-3: #64748b; /* 4.76:1 on white (was #94a3b8, 2.56:1) */
   --line: #e7ebf3;
   --line-2: #f1f4f9;
   --hover: #f2f7f8;
@@ -211,7 +211,7 @@
   --surface-2: #0c1719;
   --ink: #e7f1eb;
   --ink-2: #a6bcb0;
-  --ink-3: #6c8578;
+  --ink-3: #7f998b; /* ≥4.5:1 on bg, surface, surface-2 and line-2 */
   --line: #1d2e30;
   --line-2: #152426;
   --hover: #132426;

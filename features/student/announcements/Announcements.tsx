@@ -43,7 +43,7 @@ export function Announcements() {
               role="tab"
               aria-selected={filter === k}
               onClick={() => setFilter(k)}
-              className={cn("rounded-lg px-3 py-1.5 text-sm font-semibold", filter === k ? "bg-brand-soft text-brand-ink" : "text-ink-3 hover:text-ink")}
+              className={cn("rounded-lg px-3 py-1.5 text-sm font-semibold pointer-coarse:min-h-11 pointer-coarse:min-w-11", filter === k ? "bg-brand-soft text-brand-ink" : "text-ink-3 hover:text-ink")}
             >
               {l}
             </button>

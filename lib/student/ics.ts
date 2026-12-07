@@ -26,7 +26,7 @@ function lagosToUtc(date: Date, h: number, m: number): string {
 }
 
 function escapeText(s: string): string {
-  return s.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+  return s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
 }
 
 export function buildScheduleIcs(opts: {
@@ -72,6 +72,48 @@ export function buildScheduleIcs(opts: {
 
   lines.push("END:VCALENDAR");
   return lines.join("\r\n");
+}
+
+const DAY_NAMES: Record<string, string> = {
+  monday: "Monday", tuesday: "Tuesday", wednesday: "Wednesday", thursday: "Thursday", friday: "Friday", saturday: "Saturday", sunday: "Sunday",
+};
+
+function lagosLocal(date: Date, h: number, m: number): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}T${pad(h)}${pad(m)}00`;
+}
+
+function timeLabel(t: TimeSlot): string {
+  return `${t.hour}:${String(t.minute).padStart(2, "0")} ${t.period}`;
+}
+
+/**
+ * One Google Calendar "add event" link per class day: a weekly recurring event (same run as
+ * the .ics, `weeks` occurrences) with the batch's start/end times in Africa/Lagos.
+ */
+export function googleCalendarLinks(opts: { title: string; schedule: DaySchedule[]; weeks?: number }): { day: string; label: string; url: string }[] {
+  const weeks = opts.weeks ?? 12;
+  const now = new Date();
+  return opts.schedule
+    .filter((day) => !day.isHoliday && day.startTime && day.endTime)
+    .map((day) => {
+      const first = new Date(now);
+      first.setDate(now.getDate() + ((DAY_INDEX[day.day] - now.getDay() + 7) % 7));
+      const [sh, sm] = to24(day.startTime!);
+      const [eh, em] = to24(day.endTime!);
+      const params = new URLSearchParams({
+        action: "TEMPLATE",
+        text: opts.title,
+        dates: `${lagosLocal(first, sh, sm)}/${lagosLocal(first, eh, em)}`,
+        ctz: "Africa/Lagos",
+        recur: `RRULE:FREQ=WEEKLY;BYDAY=${BYDAY[day.day]};COUNT=${weeks}`,
+      });
+      return {
+        day: day.day,
+        label: `${DAY_NAMES[day.day]} · ${timeLabel(day.startTime!)} – ${timeLabel(day.endTime!)}`,
+        url: `https://calendar.google.com/calendar/render?${params.toString()}`,
+      };
+    });
 }
 
 export function downloadIcs(filename: string, content: string): void {

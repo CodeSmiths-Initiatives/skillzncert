@@ -47,7 +47,7 @@ export function Referrals() {
               </Button>
             </div>
           </Panel>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
             <StatTile icon={UserPlus} label="Friends referred" value={data.referrals.length} />
             <StatTile icon={UserPlus} label="Enrolled (paid)" value={data.referrals.filter((r) => r.status === "paid").length} />
           </div>
