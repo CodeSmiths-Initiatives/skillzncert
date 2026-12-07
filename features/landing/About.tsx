@@ -44,20 +44,26 @@ export function About() {
         <div className={cx("collage")} data-reveal>
           <div className={cx("media", "main")}>
             <div className={cx("ph")}>Hands-on learning environment</div>
+            {/* 1.3x from the bottom-left corner: lifts the students' faces above the inset photo
+                (which overlaps this frame's lower-left) and leaves the instructor to the inset */}
             <Image
-              src="/static/images/Our Solutions.jpg"
-              alt="Students in a Skillz'n'Cert learning environment"
+              src="/static/images/hero-photo.jpg"
+              alt="Students at laptops around a table under the Cisco Networking Academy banner"
               fill
-              sizes="(max-width: 960px) 90vw, 600px"
+              sizes="(max-width: 960px) 90vw, 700px"
+              className="origin-bottom-left scale-130"
             />
           </div>
           <div className={cx("media", "sub")}>
             <div className={cx("ph")}>Tech experts</div>
+            {/* Close-up of a different part of the same photo (the instructor at the whiteboard),
+                so the two shots don't repeat: 2.4x zoom centred on her; larger source for sharpness. */}
             <Image
-              src="/static/images/Techexpert.jpg"
-              alt="Instructor guiding a hands-on lab"
+              src="/static/images/hero-photo.jpg"
+              alt="Instructor presenting a networking lesson at the whiteboard"
               fill
-              sizes="(max-width: 960px) 45vw, 280px"
+              sizes="(max-width: 960px) 90vw, 560px"
+              className="object-[100%_50%] scale-240 -translate-x-[67%] translate-y-[12%]"
             />
           </div>
           <div className={cx("seal")}>

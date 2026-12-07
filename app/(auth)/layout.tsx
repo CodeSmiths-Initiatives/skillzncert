@@ -47,12 +47,14 @@ export default function AuthGroupLayout({ children }: { children: React.ReactNod
 			{/* Photo side */}
 			<aside className="relative hidden flex-col justify-end overflow-hidden bg-[#0b2e32] p-14 text-white md:flex">
 				<Image
-					src="/static/images/auth-photo.jpg"
+					src="/static/images/hero-photo.jpg"
 					alt=""
 					fill
 					priority
 					sizes="50vw"
-					className="object-cover object-top"
+					// Landscape photo in a tall half-screen panel: anchor left of centre so the
+					// students' faces stay in frame (faces sit in the middle band of the photo)
+					className="object-cover object-[4%_50%]"
 				/>
 				<div
 					aria-hidden

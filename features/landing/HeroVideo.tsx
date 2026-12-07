@@ -13,6 +13,11 @@ export function HeroVideo({ src, poster }: { src: string; poster: string }) {
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
+  /** Started by autoplay and not paused by the visitor: allowed to resume when back in view. */
+  const autoplaying = useRef(false);
+  /** Paused by us (scrolled away or tab hidden), not by the visitor. */
+  const pausedForView = useRef(false);
+  const inView = useRef(true);
 
   useEffect(() => {
     const v = video.current;
@@ -22,10 +27,47 @@ export function HeroVideo({ src, poster }: { src: string; poster: string }) {
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
     if (wide && !calm && !saveData) {
       v.muted = true;
-      v.play().catch(() => {
-        /* autoplay blocked: poster stays */
-      });
+      v.play()
+        .then(() => {
+          autoplaying.current = true;
+        })
+        .catch(() => {
+          /* autoplay blocked: poster stays */
+        });
     }
+  }, []);
+
+  // Pause when less than a quarter is visible or the tab is hidden; resume on return only for autoplay
+  useEffect(() => {
+    const v = video.current;
+    if (!v) return;
+    const pauseForView = () => {
+      if (!v.paused) {
+        v.pause();
+        pausedForView.current = true;
+      }
+    };
+    const resumeIfAllowed = () => {
+      if (pausedForView.current && autoplaying.current && inView.current && !document.hidden) {
+        pausedForView.current = false;
+        v.play().catch(() => undefined);
+      }
+    };
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        inView.current = entry.intersectionRatio >= 0.25;
+        if (inView.current) resumeIfAllowed();
+        else pauseForView();
+      },
+      { threshold: [0, 0.25] }
+    );
+    io.observe(v);
+    const onVisibility = () => (document.hidden ? pauseForView() : resumeIfAllowed());
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
 
   const onButton = () => {
@@ -68,7 +110,12 @@ export function HeroVideo({ src, poster }: { src: string; poster: string }) {
         <button
           type="button"
           className="sr-only"
-          onClick={() => video.current?.pause()}
+          onClick={() => {
+            // The visitor paused: don't auto-resume
+            autoplaying.current = false;
+            pausedForView.current = false;
+            video.current?.pause();
+          }}
           aria-label="Pause video"
         >
           <Pause />

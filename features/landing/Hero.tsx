@@ -14,7 +14,7 @@ import {
 import { cx } from "./cx";
 import { Eyebrow } from "./Eyebrow";
 import { HeroVideo } from "./HeroVideo";
-import { LANDING_VIDEO, optimisedSrc } from "./media";
+import { HERO_POSTER, HERO_VIDEO, optimisedSrc } from "./media";
 
 const facts = [
   { icon: CalendarDays, text: <>12 months</> },
@@ -98,7 +98,7 @@ export function Hero() {
 
         <div className={cx("visual")}>
           <div className={cx("screen")}>
-            <HeroVideo src={LANDING_VIDEO} poster={optimisedSrc("/static/images/Background.jpg", 1280)} />
+            <HeroVideo src={HERO_VIDEO} poster={optimisedSrc(HERO_POSTER, 720)} />
           </div>
           <div className={cx("float", "f1")}>
             <span className={cx("ic")}>

@@ -50,11 +50,14 @@ export function Problem() {
           </div>
           <div className={cx("media")} data-reveal>
             <div className={cx("ph")}>The industry skills gap</div>
+            {/* Different crop from the About section: 2x on the table (hands at the laptops), starting
+                below everyone's chin so no face is cut off */}
             <Image
-              src="/static/images/Problem Statement.jpg"
-              alt="Illustration of the industry skills gap"
+              src="/static/images/hero-photo.jpg"
+              alt="Students' hands on laptops around a classroom table during a lab session"
               fill
-              sizes="(max-width: 960px) 90vw, 560px"
+              sizes="(max-width: 960px) 90vw, 760px"
+              className="object-[50%_100%] scale-200 translate-x-[16%] -translate-y-[45%]"
             />
           </div>
         </div>
