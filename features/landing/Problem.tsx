@@ -50,14 +50,14 @@ export function Problem() {
           </div>
           <div className={cx("media")} data-reveal>
             <div className={cx("ph")}>The industry skills gap</div>
-            {/* Different crop from the About section: 2x on the table (hands at the laptops), starting
-                below everyone's chin so no face is cut off */}
+            {/* Same framing as the About main photo: 1.3x from the bottom-left corner. This frame is
+                16:10 (About is 4:3), so the photo is anchored at the top to keep the banner and faces in view. */}
             <Image
               src="/static/images/hero-photo.jpg"
-              alt="Students' hands on laptops around a classroom table during a lab session"
+              alt="Students at laptops around a table under the Cisco Networking Academy banner"
               fill
-              sizes="(max-width: 960px) 90vw, 760px"
-              className="object-[50%_100%] scale-200 translate-x-[16%] -translate-y-[45%]"
+              sizes="(max-width: 960px) 90vw, 700px"
+              className="origin-bottom-left scale-130 object-[50%_0%]"
             />
           </div>
         </div>
