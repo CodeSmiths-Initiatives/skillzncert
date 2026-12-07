@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Check, Clock, CreditCard, FileUp, GraduationCap, LogOut, ShieldCheck, UserRound, Users } from "lucide-react";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { Button } from "@/components/ui/button";
+import { PendingPaymentNotice } from "@/features/payment/PendingPaymentNotice";
 import { logoutFromClient } from "@/lib/auth/client-logout";
 import { withPlanIntent, type PlanIntent } from "@/lib/plan-intent";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,8 @@ type Props = {
   enrollmentStatus: EnrollmentStatus;
   /** Plan picked on the landing page, passed on to onboarding/payment. */
   planIntent?: PlanIntent;
+  /** A checkout from this device hasn't been confirmed yet. */
+  hasPendingPayment?: boolean;
 };
 
 const STEPS = [
@@ -33,7 +36,7 @@ const STEPS = [
 ];
 
 /** Application status hub (student portal design, s-landing). */
-export default function ApplicationLanding({ userName, enrollmentStatus, planIntent = {} }: Props) {
+export default function ApplicationLanding({ userName, enrollmentStatus, planIntent = {}, hasPendingPayment }: Props) {
   const router = useRouter();
   const [loggingOut, startLogout] = useTransition();
 
@@ -57,7 +60,7 @@ export default function ApplicationLanding({ userName, enrollmentStatus, planInt
   return (
     <div className="min-h-screen bg-background">
       {/* Top bar */}
-      <header className="sticky top-0 z-30 flex h-[70px] items-center gap-4 border-b border-line bg-glass px-4 backdrop-blur-md sm:px-8">
+      <header className="sticky top-0 z-30 flex h-[70px] items-center gap-4 border-b border-line bg-glass backdrop-blur-md gutter-x [--gx:1rem] sm:[--gx:2rem]">
         <BrandMark subtitle="Student Portal" />
         <Button
           variant="outline"
@@ -77,7 +80,7 @@ export default function ApplicationLanding({ userName, enrollmentStatus, planInt
       </header>
 
       {/* Hero */}
-      <section className="relative overflow-hidden bg-[radial-gradient(120%_140%_at_0%_0%,#0f3d42_0%,#0b2e32_55%,#092427_100%)] px-6 pb-[120px] pt-[46px] text-white">
+      <section className="relative overflow-hidden bg-[radial-gradient(120%_140%_at_0%_0%,#0f3d42_0%,#0b2e32_55%,#092427_100%)] pb-[120px] pt-[46px] text-white gutter-x [--gx:1.5rem] max-sm:pb-[110px] max-sm:pt-8 max-sm:[--gx:18px]">
         <div aria-hidden className="absolute inset-y-0 right-0 hidden w-[52%] md:block">
           <Image src="/static/images/hero-photo.jpg" alt="" fill priority sizes="52vw" className="object-cover object-[55%_22%]" />
           <div className="absolute inset-0 bg-[linear-gradient(90deg,#0b2e32_0%,rgba(11,46,50,.55)_25%,rgba(11,46,50,.12)_55%,rgba(11,46,50,0)_75%)]" />
@@ -89,7 +92,7 @@ export default function ApplicationLanding({ userName, enrollmentStatus, planInt
             {showDashboard ? "Enrolled" : showPayment ? "Payment pending" : "Application portal"}
           </span>
           <h1 className="mb-2 mt-3.5 text-[clamp(28px,3.4vw,42px)] font-bold tracking-[-1px]">
-            Welcome, <span className="text-[#9fd6db]">{userName}</span> 👋
+            Welcome, <span className="text-[#9fd6db]">{userName}</span>
           </h1>
           <p className="max-w-[560px] text-[15.5px] opacity-90">
             {showDashboard
@@ -113,10 +116,11 @@ export default function ApplicationLanding({ userName, enrollmentStatus, planInt
       </section>
 
       {/* Card */}
-      <main className="relative mx-auto -mt-24 max-w-[1180px] px-4 pb-12 sm:px-6">
+      <main className="relative mx-auto -mt-24 max-w-[1180px] pb-[max(3rem,calc(env(safe-area-inset-bottom)+1.5rem))] gutter-x [--gx:1rem] sm:[--gx:1.5rem]">
         <div className="overflow-hidden rounded-card border border-line bg-surface shadow-soft">
           <div aria-hidden className="brand-stripe h-1" />
-          <div className="grid lg:grid-cols-[1fr_340px]">
+          {hasPendingPayment && <PendingPaymentNotice className="mx-5 mt-5 sm:mx-8" />}
+          <div className="grid min-[1080px]:grid-cols-[1fr_340px]">
             {/* Steps */}
             <section className="px-6 py-7 sm:px-8" aria-labelledby="steps-title">
               <h2 id="steps-title" className="text-xl font-bold tracking-[-.4px] text-ink">
@@ -132,7 +136,7 @@ export default function ApplicationLanding({ userName, enrollmentStatus, planInt
                     <li
                       key={s.title}
                       className={cn(
-                        "flex items-center gap-4 rounded-2xl border px-4 py-3.5",
+                        "flex items-center gap-4 rounded-2xl border px-4 py-3.5 max-sm:flex-wrap max-sm:gap-y-2",
                         isDone ? "border-line bg-surface" : isNext ? "border-brand bg-brand-soft shadow-[0_0_0_4px_rgba(26,92,99,.08)]" : "border-line bg-surface-2"
                       )}
                     >
@@ -144,14 +148,14 @@ export default function ApplicationLanding({ userName, enrollmentStatus, planInt
                       >
                         {isDone ? <Check className="size-5" strokeWidth={3} aria-hidden /> : <Icon className="size-[18px]" aria-hidden />}
                       </span>
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 flex-1 max-sm:basis-[calc(100%-56px)]">
                         <p className="text-xs font-bold uppercase tracking-[.5px] text-ink-3">{i === STEPS.length - 1 ? "Final step" : `Step ${i + 1}`}</p>
                         <p className="font-semibold text-ink">{s.title}</p>
                         <p className="text-[13px] text-ink-3">{s.sub}</p>
                       </div>
                       <span
                         className={cn(
-                          "shrink-0 rounded-full px-2.5 py-1 text-xs font-bold",
+                          "shrink-0 rounded-full px-2.5 py-1 text-xs font-bold max-sm:ml-14",
                           isDone ? "bg-brand-soft text-brand-ink" : isNext ? "bg-accent-red-soft text-accent-red" : "bg-line-2 text-ink-3"
                         )}
                       >
@@ -164,36 +168,39 @@ export default function ApplicationLanding({ userName, enrollmentStatus, planInt
             </section>
 
             {/* Side */}
-            <aside className="flex flex-col gap-4 border-t border-line bg-surface-2 px-7 py-7 lg:border-l lg:border-t-0" aria-label="Next step">
+            <aside
+              className="flex flex-col gap-4 bg-surface-2 px-7 py-7 max-[1079px]:order-first max-[1079px]:grid max-[1079px]:grid-cols-[auto_1fr] max-[1079px]:items-center max-[1079px]:gap-x-5 max-[1079px]:gap-y-3.5 max-[1079px]:border-b max-[1079px]:border-line max-sm:px-5 max-sm:py-5 min-[1080px]:border-l min-[1080px]:border-line"
+              aria-label="Next step"
+            >
               <div
-                className="relative mx-auto grid size-[150px] place-items-center rounded-full"
+                className="relative mx-auto grid size-[150px] place-items-center rounded-full max-[1079px]:mx-0 max-[1079px]:size-[110px]"
                 style={{ background: `conic-gradient(var(--brand) ${pct * 3.6}deg, var(--line-2) 0deg)` }}
                 aria-hidden
               >
                 <div className="absolute inset-3 rounded-full bg-surface-2" />
                 <div className="relative text-center">
-                  <b className="block text-3xl leading-none text-ink">{pct}%</b>
+                  <b className="block text-3xl leading-none text-ink max-[1079px]:text-2xl">{pct}%</b>
                   <small className="text-xs text-ink-3">complete</small>
                 </div>
               </div>
-              <div className="text-center">
+              <div className="text-center max-[1079px]:text-left">
                 <small className="block text-[11px] font-bold uppercase tracking-[.8px] text-ink-3">{nextIndex === -1 ? "All done" : "Next step"}</small>
                 <b className="text-[15px] text-ink">{nextIndex === -1 ? "You're enrolled" : STEPS[nextIndex].title}</b>
               </div>
-              <Button asChild size="lg" className="w-full">
+              <Button asChild size="lg" className="w-full max-[1079px]:col-span-2">
                 <Link href={cta.path} replace>
                   {cta.label} <ArrowRight />
                 </Link>
               </Button>
               {!showDashboard && (
-                <div className="flex items-center justify-center gap-2.5 rounded-xl border border-dashed border-[#b8d3d5] bg-surface px-4 py-3 text-[13px] text-ink-2">
+                <div className="flex items-center justify-center gap-2.5 rounded-xl border border-dashed border-[#b8d3d5] bg-surface px-4 py-3 text-[13px] text-ink-2 max-[1079px]:col-span-2">
                   <Clock className="size-4" aria-hidden />
                   <span>
                     Estimated time: <b className="text-ink">5–7 minutes</b>
                   </span>
                 </div>
               )}
-              <ul className="flex flex-col gap-2.5 text-[13px] text-ink-2">
+              <ul className="flex flex-col gap-2.5 text-[13px] text-ink-2 max-[1079px]:col-span-2">
                 <li className="flex items-center gap-3">
                   <span className="grid size-[30px] place-items-center rounded-[9px] bg-brand-soft text-brand-ink"><ShieldCheck className="size-4" aria-hidden /></span>
                   Secure and confidential
