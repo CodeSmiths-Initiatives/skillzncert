@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Montserrat } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "@/components/toast/ToastContext";
@@ -18,6 +18,13 @@ export const metadata: Metadata = {
 	icons: {
 		icon: "/static/images/sec logo.svg",
 	},
+};
+
+// viewport-fit=cover lets env(safe-area-inset-*) work, so fixed bottom bars can clear the iPhone home indicator.
+export const viewport: Viewport = {
+	width: "device-width",
+	initialScale: 1,
+	viewportFit: "cover",
 };
 
 export default function RootLayout({
