@@ -27,7 +27,7 @@
   color-scheme:light;
 }
 :where(.root) *{box-sizing:border-box;min-width:0}
-.root{--gl:max(5vw,16px,calc(16px + env(safe-area-inset-left)));--gr:max(5vw,16px,calc(16px + env(safe-area-inset-right)));margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 var(--lp-font);overflow-x:clip}
+.root{--g:32px;--gl:max(var(--g),calc(16px + env(safe-area-inset-left)));--gr:max(var(--g),calc(16px + env(safe-area-inset-right)));margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 var(--lp-font);overflow-x:clip}
 :where(.root) h1,:where(.root) h2,:where(.root) h3{font-family:var(--lp-font);font-weight:700;line-height:1.08;text-wrap:balance;margin:0}
 :where(.root) h2{font-size:clamp(26px,3vw,38px);text-transform:uppercase;letter-spacing:.01em;line-height:1.15}
 :where(.root) h2 span{color:var(--brand)}
@@ -35,6 +35,9 @@
 :where(.root) p{margin:0}
 :where(.root) a{color:var(--blue)}
 .wrap{max-width:1240px;margin:0 auto}
+/* Side gutter: 32px desktop, 24px tablets, 16px phones (grows for the notch in landscape) */
+@media(max-width:1024px){.root{--g:24px}}
+@media(max-width:600px){.root{--g:16px}}
 .band{padding:clamp(36px,4.5vw,64px) var(--gr) clamp(36px,4.5vw,64px) var(--gl)}
 .alt{background:var(--bg2)}
 .lead{font-size:18px;color:var(--mute);max-width:62ch}
