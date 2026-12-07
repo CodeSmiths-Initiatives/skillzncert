@@ -22,9 +22,12 @@ import { site } from "@/lib/config/site";
 export const revalidate = 3600;
 
 const title = `${site.name} | Cisco CCNA & CyberOps training in Nigeria`;
+// 1200×630 crop of hero-photo.jpg (the recommended link-preview size)
 const ogImage = {
-	url: "/static/images/Our%20Solutions.jpg",
-	alt: `Students in a ${site.name} learning environment`,
+	url: "/static/images/hero-photo-og.jpg",
+	width: 1200,
+	height: 630,
+	alt: `Students in a ${site.name} class at the Cisco Networking Academy`,
 };
 
 export const metadata: Metadata = {
