@@ -98,7 +98,7 @@ export function Hero() {
 
         <div className={cx("visual")}>
           <div className={cx("screen")}>
-            <HeroVideo src={LANDING_VIDEO} poster={optimisedSrc("/static/images/Background.jpg", 1280)} />
+            <HeroVideo src={LANDING_VIDEO} poster={optimisedSrc("/static/images/hero-photo.jpg", 1280)} />
           </div>
           <div className={cx("float", "f1")}>
             <span className={cx("ic")}>
