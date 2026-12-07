@@ -32,9 +32,9 @@ export function Panel({
   return (
     <section className={cn("rounded-card border border-line bg-surface shadow-soft", className)}>
       {(title || action) && (
-        <div className="flex items-center gap-3 border-b border-line-2 px-5 py-4">
+        <div className="flex flex-wrap items-center gap-3 border-b border-line-2 px-5 py-4">
           {title && <h2 className="text-[15px] font-bold text-ink">{title}</h2>}
-          {action && <div className="ml-auto print:hidden">{action}</div>}
+          {action && <div className="ml-auto max-w-full print:hidden">{action}</div>}
         </div>
       )}
       <div className={cn("p-5", bodyClassName)}>{children}</div>

@@ -70,7 +70,7 @@ export function AdminOverview({ username }: { username: string }) {
             </ul>
           )}
         </Panel>
-        <Panel title="Batches" action={<Link href="/dashboard/schedule" className="text-sm font-semibold text-brand hover:underline">Schedule</Link>} bodyClassName="p-0">
+        <Panel title="Batches" action={<Link href="/dashboard/schedule" className="text-sm font-semibold text-brand-ink hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">Schedule</Link>} bodyClassName="p-0">
           {o.batches.loading ? <LoadingBlock /> : !o.batches.data ? <SectionError message={o.batches.error ?? ""} /> : Object.keys(o.batches.data).length === 0 ? (
             <EmptyState icon={Layers} title="No batches yet" text="Students are placed in batches when they pay." />
           ) : (
@@ -85,7 +85,7 @@ export function AdminOverview({ username }: { username: string }) {
             </ul>
           )}
         </Panel>
-        <Panel title="Recent activity" action={<Link href="/dashboard/activity" className="text-sm font-semibold text-brand hover:underline">Activity log</Link>} bodyClassName="p-0">
+        <Panel title="Recent activity" action={<Link href="/dashboard/activity" className="text-sm font-semibold text-brand-ink hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">Activity log</Link>} bodyClassName="p-0">
           {o.activity.loading ? <LoadingBlock /> : !o.activity.data ? <SectionError message={o.activity.error ?? ""} /> : o.activity.data.length === 0 ? (
             <EmptyState icon={Activity} title="No activity yet" />
           ) : (

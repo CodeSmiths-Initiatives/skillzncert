@@ -20,7 +20,7 @@ export function SearchField({ value, onChange, placeholder, label }: { value: st
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-10 w-full rounded-[11px] border border-line bg-surface pl-9 pr-3 text-sm text-ink outline-none placeholder:text-ink-3 focus:border-brand focus:ring-[3px] focus:ring-brand/15"
+        className="h-10 w-full rounded-[11px] border border-line bg-surface pl-9 pr-3 text-sm text-ink outline-none pointer-coarse:h-11 pointer-coarse:text-base placeholder:text-ink-3 focus:border-brand focus:ring-[3px] focus:ring-brand/15"
       />
     </label>
   );
@@ -32,7 +32,7 @@ export function FilterSelect({ value, onChange, label, children, className }: { 
       aria-label={label}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className={cn("select-chevron h-10 cursor-pointer appearance-none rounded-[11px] border border-line bg-surface pl-3 pr-9 text-sm text-ink outline-none focus-visible:border-brand focus-visible:ring-[3px] focus-visible:ring-brand/20", className)}
+      className={cn("select-chevron h-10 cursor-pointer appearance-none rounded-[11px] border border-line bg-surface pl-3 pr-9 text-sm text-ink outline-none pointer-coarse:h-11 pointer-coarse:text-base focus-visible:border-brand focus-visible:ring-[3px] focus-visible:ring-brand/20", className)}
     >
       {children}
     </select>
@@ -41,8 +41,10 @@ export function FilterSelect({ value, onChange, label, children, className }: { 
 
 export function Table({ head, children, minWidth = 720 }: { head: React.ReactNode[]; children: React.ReactNode; minWidth?: number }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm" style={{ minWidth }}>
+    // Scroll box (design .tbl-wrap). `relative` keeps positioned content inside it (the sr-only
+    // "Actions" header used to escape and widen the whole page); the first column stays pinned.
+    <div className="relative overflow-x-auto overscroll-x-contain">
+      <table className="w-full text-sm [&_td:first-child]:sticky [&_td:first-child]:left-0 [&_td:first-child]:z-[1] [&_td:first-child]:bg-surface [&_td:first-child]:shadow-[8px_0_12px_-10px_rgba(15,23,42,.3)] [&_th:first-child]:sticky [&_th:first-child]:left-0 [&_th:first-child]:z-[1] [&_th:first-child]:bg-surface max-sm:[&_td:first-child]:max-w-[44vw] max-sm:[&_td:first-child]:[overflow-wrap:anywhere]" style={{ minWidth }}>
         <thead>
           <tr className="border-b border-line-2 text-left text-xs font-bold uppercase tracking-[.5px] text-ink-3">
             {head.map((h, i) => (

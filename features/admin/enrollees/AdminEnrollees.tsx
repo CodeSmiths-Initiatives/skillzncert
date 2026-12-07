@@ -122,7 +122,7 @@ export function AdminEnrollees() {
                   // eslint-disable-next-line @next/next/no-img-element -- Strapi media URL
                   <img src={selected.passport.url} alt="Passport photograph" className="h-28 w-24 rounded-lg border border-line object-cover" />
                 )}
-                <div>
+                <div className="min-w-0 [overflow-wrap:anywhere]">
                   <h3 className="text-xl font-bold text-ink">{selected.firstName} {selected.lastName}</h3>
                   <p className="text-sm text-ink-2">{emailOf(selected)} · {formatPhone(selected.phoneNumber)}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
@@ -148,12 +148,12 @@ export function AdminEnrollees() {
                 ).map(([k, v]) => (
                   <div key={k}>
                     <dt className="text-[11px] font-bold uppercase tracking-[.5px] text-ink-3">{k}</dt>
-                    <dd className="font-semibold text-ink">{v || "—"}</dd>
+                    <dd className="font-semibold text-ink [overflow-wrap:anywhere]">{v || "—"}</dd>
                   </div>
                 ))}
               </dl>
               {selected.schoolIdCard?.url && (
-                <a href={selected.schoolIdCard.url} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block text-sm font-semibold text-brand hover:underline print:hidden">
+                <a href={selected.schoolIdCard.url} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block text-sm font-semibold text-brand-ink hover:underline print:hidden pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
                   Open school ID card
                 </a>
               )}

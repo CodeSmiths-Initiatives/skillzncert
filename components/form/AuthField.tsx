@@ -61,7 +61,7 @@ export function AuthField({
         <label
           htmlFor={inputId}
           className={cn(
-            "pointer-events-none absolute left-[46px] top-1/2 -translate-y-1/2 whitespace-nowrap text-[14.5px] font-medium text-[#8a96a8] transition-all duration-150",
+            "pointer-events-none absolute left-[46px] top-1/2 -translate-y-1/2 whitespace-nowrap text-[14.5px] font-medium text-ink-2 transition-all duration-150",
             "peer-focus:top-4 peer-focus:text-[10.5px] peer-focus:font-bold peer-focus:uppercase peer-focus:tracking-[.6px] peer-focus:text-brand-dark",
             "peer-[:not(:placeholder-shown)]:top-4 peer-[:not(:placeholder-shown)]:text-[10.5px] peer-[:not(:placeholder-shown)]:font-bold peer-[:not(:placeholder-shown)]:uppercase peer-[:not(:placeholder-shown)]:tracking-[.6px] peer-[:not(:placeholder-shown)]:text-brand-dark",
             "group-data-[state=error]/field:text-accent-red"

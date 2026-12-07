@@ -26,7 +26,7 @@ const MINUTES = [0, 15, 30, 45];
 
 function TimePicker({ value, onChange, label, disabled }: { value: TimeSlot | null; onChange: (t: TimeSlot) => void; label: string; disabled?: boolean }) {
   const t = value ?? { hour: 9, minute: 0, period: "AM" as const };
-  const cls = "h-9 rounded-[10px] border border-line bg-surface px-2 text-sm text-ink disabled:opacity-50";
+  const cls = "h-9 rounded-[10px] border border-line bg-surface px-2 text-sm text-ink disabled:opacity-50 pointer-coarse:h-11 pointer-coarse:text-base";
   return (
     <span className="inline-flex items-center gap-1" role="group" aria-label={label}>
       <select aria-label={`${label} hour`} className={cls} disabled={disabled} value={t.hour} onChange={(e) => onChange({ ...t, hour: Number(e.target.value) })}>
@@ -70,14 +70,14 @@ export function AdminSchedule() {
           <div role="tablist" aria-label="Batch" className="flex gap-1 rounded-[11px] bg-line-2 p-1">
             {BATCHES.map((b) => (
               <button key={b} role="tab" aria-selected={batch === b} onClick={() => switchBatch(b)} disabled={w.isPending}
-                className={cn("rounded-lg px-3 py-1.5 text-sm font-semibold transition", batch === b ? "bg-surface text-brand-ink shadow-sm" : "text-ink-3 hover:text-ink")}>
+                className={cn("rounded-lg px-3 py-1.5 text-sm font-semibold transition", batch === b ? "bg-surface text-brand-ink shadow-sm" : "text-ink-2 hover:text-ink")}>
                 {BATCH_LABELS[b]}
               </button>
             ))}
           </div>
         }
         action={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={w.resetSchedule} disabled={!w.hasChanges || w.isPending}><RotateCcw /> Reset</Button>
             <Button size="sm" onClick={w.handleSave} disabled={!w.canSubmit} loading={w.isPending}>{!w.isPending && <Save />} Save {BATCH_LABELS[batch]}</Button>
           </div>
@@ -110,7 +110,7 @@ export function AdminSchedule() {
       </Panel>
 
       {NEW_FEATURES_ENABLED && (
-        <div className="grid gap-5 xl:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-2">
           <BatchRequests />
           <HybridPlanEditor />
         </div>
@@ -194,8 +194,8 @@ function HybridPlanEditor() {
     <Panel title={<span className="flex items-center gap-2">Hybrid days <MockBadge /></span>} action={<Button size="sm" onClick={save} loading={pending} disabled={!plan}>Save</Button>}>
       {msg && <div className="mb-3"><FormAlert tone={msg.tone}>{msg.text}</FormAlert></div>}
       {!plan ? <LoadingBlock /> : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="relative overflow-x-auto overscroll-x-contain">
+          <table className="w-full text-sm [&_td:first-child]:sticky [&_td:first-child]:left-0 [&_td:first-child]:z-[1] [&_td:first-child]:bg-surface [&_td:first-child]:shadow-[8px_0_12px_-10px_rgba(15,23,42,.3)] [&_th:first-child]:sticky [&_th:first-child]:left-0 [&_th:first-child]:z-[1] [&_th:first-child]:bg-surface max-sm:[&_td:first-child]:max-w-[44vw] max-sm:[&_td:first-child]:[overflow-wrap:anywhere]">
             <thead><tr className="text-left text-xs text-ink-3"><th className="py-1.5">Batch</th>{DAYS.map((d) => <th key={d} className="py-1.5 text-center">{d}</th>)}</tr></thead>
             <tbody>
               {BATCHES.map((b) => (
@@ -206,7 +206,7 @@ function HybridPlanEditor() {
                     return (
                       <td key={d} className="py-1.5 text-center">
                         <button type="button" onClick={() => toggle(b, d)} aria-pressed={physical} aria-label={`${BATCH_LABELS[b]} ${d}: ${physical ? "in person" : "online"}`}
-                          className={cn("h-8 w-14 rounded-lg border text-xs font-semibold", physical ? "border-brand bg-brand text-white" : "border-line text-ink-2")}>
+                          className={cn("h-8 w-14 rounded-lg border text-xs font-semibold pointer-coarse:h-11 pointer-coarse:w-16", physical ? "border-brand bg-brand text-white" : "border-line text-ink-2")}>
                           {physical ? "In person" : "Online"}
                         </button>
                       </td>

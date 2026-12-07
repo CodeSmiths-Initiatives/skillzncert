@@ -124,7 +124,7 @@ function NotificationsCard() {
               aria-checked={prefs[key]}
               aria-label={title}
               onClick={() => setPrefs((p) => ({ ...p, [key]: !p[key] }))}
-              className={`relative h-6 w-11 rounded-full transition ${prefs[key] ? "bg-brand" : "bg-line"}`}
+              className={`relative h-6 w-11 shrink-0 rounded-full transition after:absolute after:-inset-y-2.5 after:inset-x-0 after:content-[''] ${prefs[key] ? "bg-brand" : "bg-line"}`}
             >
               <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${prefs[key] ? "left-[22px]" : "left-0.5"}`} />
             </button>
