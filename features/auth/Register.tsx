@@ -168,7 +168,7 @@ export default function Register({ planIntent, next }: Props) {
 
 			<p className="mt-4 text-center text-[13.5px] text-ink-2">
 				Already have an account?{" "}
-				<Link href={authHref("/login", { planIntent, next })} className="font-semibold text-brand hover:underline">
+				<Link href={authHref("/login", { planIntent, next })} className="font-semibold text-brand hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center pointer-coarse:justify-center">
 					Log in
 				</Link>
 			</p>

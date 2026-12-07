@@ -16,7 +16,7 @@ export default function AuthGroupLayout({ children }: { children: React.ReactNod
 	return (
 		<LightScope className="grid bg-surface md:grid-cols-2">
 			{/* Form side */}
-			<div className="relative flex flex-col gap-[22px] bg-[radial-gradient(circle_at_0_0,rgba(26,92,99,.07),transparent_40%),radial-gradient(circle_at_100%_100%,rgba(200,30,30,.05),transparent_35%)] bg-background px-5 py-7 sm:px-10">
+			<div className="relative flex flex-col gap-[22px] bg-[radial-gradient(circle_at_0_0,rgba(26,92,99,.07),transparent_40%),radial-gradient(circle_at_100%_100%,rgba(200,30,30,.05),transparent_35%)] bg-background py-7 pl-[max(1.25rem,calc(env(safe-area-inset-left)+1rem))] pr-[max(1.25rem,calc(env(safe-area-inset-right)+1rem))] sm:pl-[max(2.5rem,calc(env(safe-area-inset-left)+1rem))] sm:pr-[max(2.5rem,calc(env(safe-area-inset-right)+1rem))]">
 				<div
 					aria-hidden
 					className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(26,92,99,.12)_1px,transparent_1px)] bg-[length:22px_22px] [mask-image:linear-gradient(180deg,#000,transparent_60%)]"
@@ -38,7 +38,7 @@ export default function AuthGroupLayout({ children }: { children: React.ReactNod
 				<div className="relative flex flex-wrap justify-center gap-x-[18px] gap-y-1.5 text-[12.5px] text-ink-3">
 					<span>Terms of use</span>
 					<span>Privacy policy</span>
-					<a href={`mailto:${site.email}`} className="hover:text-ink-2 hover:underline">
+					<a href={`mailto:${site.email}`} className="hover:text-ink-2 hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
 						{site.email}
 					</a>
 				</div>
