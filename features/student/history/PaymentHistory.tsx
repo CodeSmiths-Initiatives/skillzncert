@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, FileText, Printer, Receipt } from "lucide-react";
+import { ArrowRight, CheckCircle2, FileText, Printer, Receipt } from "lucide-react";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { EmptyState, LoadingBlock, PageHeader, Panel, SectionError } from "@/components/dashboard/ui";
 import { Button } from "@/components/ui/button";
@@ -82,8 +82,8 @@ export function PaymentHistory({ name, email }: { name: string; email: string })
                     aria-selected={range === k}
                     onClick={() => setRange(k)}
                     className={cn(
-                      "rounded-lg px-3 py-1.5 text-sm font-semibold transition",
-                      range === k ? "bg-surface text-brand-ink shadow-sm" : "text-ink-3 hover:text-ink"
+                      "rounded-lg px-3 py-1.5 text-sm font-semibold transition pointer-coarse:min-h-11",
+                      range === k ? "bg-surface text-brand-ink shadow-sm" : "text-ink-2 hover:text-ink"
                     )}
                   >
                     {label}
@@ -98,7 +98,37 @@ export function PaymentHistory({ name, email }: { name: string; email: string })
             {rows.length === 0 ? (
               <EmptyState icon={FileText} title="No payments this year" text="Switch to All time to see earlier payments." />
             ) : (
-              <div className="overflow-x-auto">
+              <>
+              {/* Phones: stacked rows (design .ph-row), amount always visible. Not printed. */}
+              <ul className="divide-y divide-line-2 sm:hidden print:hidden">
+                {rows.map((p) => (
+                  <li key={p.documentId} className="flex flex-wrap items-center gap-x-3.5 gap-y-2 px-4 py-3.5">
+                    <span aria-hidden className="grid size-[38px] shrink-0 place-items-center rounded-[11px] bg-brand-soft text-brand-ink">
+                      <CheckCircle2 className="size-[18px]" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <b className="block text-sm text-ink">{p.planName ?? "Payment"}</b>
+                      <small className="block text-[12.5px] text-ink-3">{shortDate(p.paymentDate)}</small>
+                      {p.reference && (
+                        <span className="mt-1 inline-block max-w-full rounded-md bg-line-2 px-[7px] py-0.5 font-mono text-[11.5px] text-ink-2 [overflow-wrap:anywhere]">
+                          {p.reference}
+                        </span>
+                      )}
+                    </div>
+                    <b className="shrink-0 self-start whitespace-nowrap text-[15px] text-ink">{naira(Number(p.amount))}</b>
+                    <Button variant="outline" size="sm" className="ml-[52px]" onClick={() => setReceipt(p)}>
+                      <Receipt /> Receipt
+                    </Button>
+                  </li>
+                ))}
+                <li className="flex items-center justify-between px-4 py-3.5 font-bold text-ink">
+                  <span>Total</span>
+                  <span>{naira(total)}</span>
+                </li>
+              </ul>
+
+              {/* 640px and up, and always when printing (statement unchanged) */}
+              <div className="relative hidden overflow-x-auto sm:block print:block">
                 <table className="w-full min-w-[640px] text-sm">
                   <thead>
                     <tr className="border-b border-line-2 text-left text-xs font-bold uppercase tracking-[.5px] text-ink-3">
@@ -137,6 +167,7 @@ export function PaymentHistory({ name, email }: { name: string; email: string })
                   </tfoot>
                 </table>
               </div>
+              </>
             )}
           </div>
         )}
@@ -160,8 +191,8 @@ export function PaymentHistory({ name, email }: { name: string; email: string })
                   ] as [string, string][]
                 ).map(([k, v]) => (
                   <div key={k} className="flex justify-between gap-4 border-b border-line-2 py-2 last:border-0">
-                    <dt className="text-ink-3">{k}</dt>
-                    <dd className="break-all text-right font-semibold text-ink">{v}</dd>
+                    <dt className="shrink-0 text-ink-3">{k}</dt>
+                    <dd className="min-w-0 text-right font-semibold text-ink [overflow-wrap:anywhere]">{v}</dd>
                   </div>
                 ))}
               </dl>

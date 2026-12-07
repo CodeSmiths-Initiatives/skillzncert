@@ -17,6 +17,7 @@ import { logAuditAction, logPaymentCompleted } from "@/actions/audit/audit.actio
 import { getAuthUser } from "@/lib/auth/get-auth-user";
 import { fetchOwnEnrollment } from "@/lib/payments/own-enrollment";
 import { readMetadata, verifyPaystackTransaction, type PaystackTransaction } from "@/lib/payments/paystack-server";
+import { clearPendingReference, readPendingReference, setPendingReference } from "@/lib/payments/pending-ref";
 import {
   APPLICATION_TO_PLAN_CATEGORY,
   CATEGORY_LABELS,
@@ -86,10 +87,14 @@ export async function startPlanCheckoutAction(input: {
     return { ok: false, message: "Your enrolment is already paid. Go to your dashboard to continue." };
   }
 
+  // Remembered on this device so a payment that never returns to our page can be confirmed later
+  const reference = generatePaymentReference();
+  await setPendingReference(user.id, reference);
+
   return {
     ok: true,
     checkout: {
-      reference: generatePaymentReference(),
+      reference,
       email: user.email,
       amount: expectedFirstChargeKobo(plan),
       currency: "NGN",
@@ -177,10 +182,13 @@ export async function startInstalmentCheckoutAction(
     };
   }
 
+  const reference = generatePaymentReference();
+  await setPendingReference(user.id, reference);
+
   return {
     ok: true,
     checkout: {
-      reference: generatePaymentReference(),
+      reference,
       email: user.email,
       amount: Number(due.dueAmount) + PLATFORM_FEE_KOBO,
       currency: "NGN",
@@ -215,12 +223,59 @@ export async function verifyPlanPaymentAction(reference: string): Promise<Verify
     return { state: "not_found", reference: String(reference ?? "") };
   }
 
-  const running = inFlight.get(reference);
-  if (running) return running;
+  let job = inFlight.get(reference);
+  if (!job) {
+    job = runVerification(user, token, reference).finally(() => inFlight.delete(reference));
+    inFlight.set(reference, job);
+  }
+  const result = await job;
+  if (DEFINITE_STATES.has(result.state)) {
+    const pending = await readPendingReference(user.id);
+    if (pending.reference === reference) await clearPendingReference();
+  }
+  return result;
+}
 
-  const job = runVerification(user, token, reference).finally(() => inFlight.delete(reference));
-  inFlight.set(reference, job);
-  return job;
+/** Paystack has given a final answer for the reference (no point checking it again). */
+const DEFINITE_STATES = new Set<VerifyResult["state"]>(["success", "failed", "not_found", "mismatch", "duplicate"]);
+
+export type PendingPaymentCheck =
+  | { state: "none" }
+  /** Paystack is still processing, or we couldn't confirm yet: show a small notice with Refresh. */
+  | { state: "confirming" }
+  /** A definite result the student needs to see (paid, or needs support): open the result page. */
+  | { state: "show"; reference: string };
+
+/**
+ * Re-checks the last checkout started on this device (cookie set by the checkout actions).
+ * Uses the same verification as the result page, so all the same checks apply: Paystack is
+ * asked, the payment must belong to this student, and recording is idempotent.
+ */
+export async function checkPendingPaymentAction(): Promise<PendingPaymentCheck> {
+  const { user, token } = await getAuthUser();
+  if (!user || !token) return { state: "none" };
+
+  const { reference, stale } = await readPendingReference(user.id);
+  if (stale) {
+    await clearPendingReference();
+    return { state: "none" };
+  }
+  if (!reference) return { state: "none" };
+
+  const result = await verifyPlanPaymentAction(reference);
+  switch (result.state) {
+    case "success":
+    case "mismatch":
+    case "duplicate":
+      return { state: "show", reference };
+    case "pending":
+    case "network_error":
+    case "error":
+      return { state: "confirming" };
+    default:
+      // failed / abandoned / not found: cookie already cleared, nothing to show
+      return { state: "none" };
+  }
 }
 
 type User = { id: number; username: string; email: string };

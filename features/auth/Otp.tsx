@@ -86,6 +86,7 @@ export default function ResetWithCode({ initialCode = "" }: { initialCode?: stri
 					icon={Hash}
 					autoComplete="one-time-code"
 					autoCapitalize="none"
+					autoCorrect="off"
 					spellCheck={false}
 					error={show("code")}
 					valid={ok("code")}
@@ -119,11 +120,11 @@ export default function ResetWithCode({ initialCode = "" }: { initialCode?: stri
 				</Button>
 
 				<div className="flex items-center justify-between gap-3 text-[13.5px]">
-					<Link href="/login" className="inline-flex items-center gap-1 font-semibold text-brand hover:underline">
+					<Link href="/login" className="inline-flex items-center gap-1 font-semibold text-brand hover:underline pointer-coarse:min-h-11">
 						<ArrowLeft aria-hidden className="size-4" />
 						Back to login
 					</Link>
-					<Link href="/forgetPassword" className="font-semibold text-brand hover:underline">
+					<Link href="/forgetPassword" className="font-semibold text-brand hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center pointer-coarse:justify-center">
 						Send a new code
 					</Link>
 				</div>

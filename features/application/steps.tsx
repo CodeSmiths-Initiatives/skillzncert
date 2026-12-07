@@ -119,7 +119,7 @@ export function PersonalStep({ api, email }: StepProps) {
                       touch("preferredDays");
                     }}
                     className={cn(
-                      "h-10 min-w-[58px] rounded-[11px] border-[1.5px] px-3.5 text-[13.5px] font-semibold transition",
+                      "h-10 min-w-[58px] rounded-[11px] border-[1.5px] px-3.5 text-[13.5px] pointer-coarse:h-11 font-semibold transition",
                       on
                         ? "border-brand bg-brand text-white shadow-[0_4px_10px_rgba(26,92,99,.25)]"
                         : errorFor("preferredDays")
@@ -145,7 +145,7 @@ export function PersonalStep({ api, email }: StepProps) {
                     touch("preferredDays");
                   }}
                   className={cn(
-                    "h-10 rounded-[11px] border-[1.5px] border-dashed border-line px-3.5 text-[12.5px] font-semibold text-brand hover:border-brand",
+                    "h-10 rounded-[11px] border-[1.5px] border-dashed border-line px-3.5 text-[12.5px] pointer-coarse:h-11 font-semibold text-brand hover:border-brand",
                     i === 0 && "sm:ml-auto"
                   )}
                 >
@@ -242,7 +242,7 @@ export function PersonalStep({ api, email }: StepProps) {
         />
       </Field>
       <Field label="Email address" htmlFor="email" hint="From your account. Contact support to change it.">
-        <IconInput icon={Mail} id="email" value={email} readOnly className="bg-surface-2 text-ink-2" />
+        <IconInput icon={Mail} id="email" type="email" value={email} readOnly className="bg-surface-2 text-ink-2" />
       </Field>
 
       <Section icon={MapPin} title="Address" sub="Where you live" />
@@ -419,7 +419,8 @@ export function EducationStep({ api }: StepProps) {
         extra={
           <button
             type="button"
-            className="text-xs font-semibold text-brand hover:underline"
+            // Larger hit area on touch screens without moving the label row
+            className="text-xs font-semibold text-brand hover:underline pointer-coarse:-my-3.5 pointer-coarse:py-3.5"
             onClick={() => {
               setField("numberForData", form.phoneNumber);
               touch("numberForData");
@@ -457,7 +458,7 @@ export function EducationStep({ api }: StepProps) {
 
 /* ================= Step 3: Documents ================= */
 export function DocumentsStep({ api }: StepProps) {
-  const { files, setFile, errorFor, form } = api;
+  const { files, setFile, processing, errorFor, form } = api;
   const placement = needsPlacementLetter(form);
 
   return (
@@ -470,6 +471,7 @@ export function DocumentsStep({ api }: StepProps) {
           hint="Recent, plain background · JPG/PNG · max 1MB"
           invalid={!!errorFor("passport")}
           onFile={(f) => setFile("passport", f)}
+          busy={processing.passport}
         />
       </Field>
       <Field label="School ID card / Valid ID" required error={errorFor("schoolIdCard")}>
@@ -480,6 +482,7 @@ export function DocumentsStep({ api }: StepProps) {
           hint="Front side, all text readable · JPG/PNG · max 1MB"
           invalid={!!errorFor("schoolIdCard")}
           onFile={(f) => setFile("schoolIdCard", f)}
+          busy={processing.schoolIdCard}
         />
       </Field>
       {placement && (
@@ -491,6 +494,7 @@ export function DocumentsStep({ api }: StepProps) {
             hint="Letter from your school or employer · PDF/JPG/PNG · max 2MB"
             invalid={!!errorFor("placementLetter")}
             onFile={(f) => setFile("placementLetter", f)}
+          busy={processing.placementLetter}
           />
         </Field>
       )}

@@ -36,7 +36,7 @@ export function DashboardSidebar({
         <button
           type="button"
           onClick={onNavigate}
-          className="grid size-8 place-items-center rounded-lg text-ink-3 hover:bg-hover hover:text-ink lg:hidden"
+          className="grid size-8 shrink-0 place-items-center rounded-lg text-ink-3 hover:bg-hover hover:text-ink pointer-coarse:size-11 lg:hidden"
           aria-label="Close menu"
         >
           <X className="size-5" />
@@ -103,7 +103,7 @@ export function DashboardSidebar({
           disabled={loggingOut}
           title="Log out"
           aria-label="Log out"
-          className="ml-auto grid size-8 place-items-center rounded-lg text-ink-3 transition hover:bg-accent-red-soft hover:text-accent-red disabled:opacity-50"
+          className="ml-auto grid size-8 shrink-0 place-items-center rounded-lg text-ink-3 transition pointer-coarse:size-11 hover:bg-accent-red-soft hover:text-accent-red disabled:opacity-50"
         >
           <LogOut className="size-[18px]" />
         </button>

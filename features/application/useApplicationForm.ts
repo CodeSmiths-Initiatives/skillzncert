@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { useRouter } from "next/navigation";
 import { submitEnrollmentAction } from "@/actions/enrollment/create-enrollment.actions";
 import { useToast } from "@/components/toast/ToastContext";
+import { compressImageForUpload } from "@/lib/application/compress-image";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/application/draft";
 import { CATEGORY_FROM_PLAN, EMPTY_FORM } from "@/lib/application/fields";
 import { buildEnrollmentFormData } from "@/lib/application/payload";
@@ -71,6 +72,12 @@ export function useApplicationForm({ userKey, planIntent }: Options) {
   const [confirmed, setConfirmed] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
+  /** Bumped when a step is blocked by errors, so the page can bring the first one into view. */
+  const [focusErrorTick, setFocusErrorTick] = useState(0);
+  const [confirmMissing, setConfirmMissing] = useState(false);
+  /** Files being compressed in the browser; a newer pick for the same slot wins. */
+  const [processing, setProcessing] = useState<Partial<Record<ApplicationFileKind, boolean>>>({});
+  const pickToken = useRef<Partial<Record<ApplicationFileKind, number>>>({});
   const draftLoaded = useRef(false);
 
   /* ---------------- Draft (text fields only) ---------------- */
@@ -126,13 +133,29 @@ export function useApplicationForm({ userKey, planIntent }: Options) {
     }));
 
   /* ---------------- Files (1MB limit, JPG/PNG) ---------------- */
-  const setFile = (kind: ApplicationFileKind, file: File | null) => {
+  const applyFile = (kind: ApplicationFileKind, file: File | null) => {
     const err = fileError(kind, file);
     setFileErrors((e) => ({ ...e, [kind]: err }));
     setTouched((t) => ({ ...t, [kind]: true }));
     // A rejected file is not kept, so it can't be submitted
     setFiles((f) => ({ ...f, [kind]: err ? null : file }));
     setFormError(null);
+  };
+
+  /** Large phone photos are resized/re-encoded first; the size and type check runs on the result. */
+  const setFile = async (kind: ApplicationFileKind, file: File | null) => {
+    const token = (pickToken.current[kind] ?? 0) + 1;
+    pickToken.current[kind] = token;
+    if (!file) {
+      setProcessing((p) => ({ ...p, [kind]: false }));
+      applyFile(kind, null);
+      return;
+    }
+    setProcessing((p) => ({ ...p, [kind]: true }));
+    const prepared = await compressImageForUpload(file);
+    if (pickToken.current[kind] !== token) return; // a newer file was picked meanwhile
+    setProcessing((p) => ({ ...p, [kind]: false }));
+    applyFile(kind, prepared);
   };
 
   /* ---------------- Steps ---------------- */
@@ -147,7 +170,10 @@ export function useApplicationForm({ userKey, planIntent }: Options) {
     if (step === 4) return;
     const s = step as 1 | 2 | 3;
     setTouched((t) => ({ ...t, ...Object.fromEntries(STEP_FIELDS[s].map((k) => [k, true])) }));
-    if (stepErrors(s).length) return false;
+    if (stepErrors(s).length) {
+      setFocusErrorTick((t) => t + 1);
+      return false;
+    }
     setCompleted((c) => new Set(c).add(s));
     setStep((s + 1) as StepNumber);
     return true;
@@ -198,10 +224,13 @@ export function useApplicationForm({ userKey, planIntent }: Options) {
     if (firstBad) {
       setFormError("Some details need fixing before you can submit. We've taken you to the first one.");
       setStep(firstBad);
+      setFocusErrorTick((t) => t + 1);
       return;
     }
     if (!confirmed) {
       setFormError("Please confirm that the information you've provided is accurate.");
+      setConfirmMissing(true);
+      setFocusErrorTick((t) => t + 1);
       return;
     }
     // Same as before: ask before submitting without a referral code
@@ -227,6 +256,7 @@ export function useApplicationForm({ userKey, planIntent }: Options) {
     setHasNetacad,
     toggleDay,
     setFile,
+    processing,
     step,
     completed,
     goTo,
@@ -234,7 +264,12 @@ export function useApplicationForm({ userKey, planIntent }: Options) {
     back,
     submit,
     confirmed,
-    setConfirmed,
+    setConfirmed: (v: boolean) => {
+      setConfirmed(v);
+      if (v) setConfirmMissing(false);
+    },
+    confirmMissing,
+    focusErrorTick,
     showReferralModal,
     closeReferralModal: () => setShowReferralModal(false),
     confirmWithoutReferral,

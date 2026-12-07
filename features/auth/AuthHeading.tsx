@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 export function AuthTabs({ active, registerHref, loginHref }: { active: "register" | "login"; registerHref: string; loginHref: string }) {
   const tab = (on: boolean) =>
     cn(
-      "grid h-10 place-items-center rounded-[10px] text-sm font-bold transition",
+      "grid h-10 place-items-center rounded-[10px] pointer-coarse:h-11 text-sm font-bold transition",
       on ? "bg-surface text-brand-dark shadow-[0_1px_3px_rgba(15,23,42,.1)]" : "text-ink-3 hover:text-ink"
     );
   return (

@@ -77,11 +77,11 @@ export default function ForgotPassword() {
 				</Button>
 
 				<div className="flex items-center justify-between gap-3 text-[13.5px]">
-					<Link href="/login" className="inline-flex items-center gap-1 font-semibold text-brand hover:underline">
+					<Link href="/login" className="inline-flex items-center gap-1 font-semibold text-brand hover:underline pointer-coarse:min-h-11">
 						<ArrowLeft aria-hidden className="size-4" />
 						Back to login
 					</Link>
-					<Link href="/forgetPassword/otp" className="font-semibold text-brand hover:underline">
+					<Link href="/forgetPassword/otp" className="font-semibold text-brand hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center pointer-coarse:justify-center">
 						I have a code
 					</Link>
 				</div>

@@ -50,7 +50,7 @@ export function PaymentSettings() {
             <p className="text-sm text-ink-2">Live: <b className="text-ink">{naira(toNaira(data.live.feeKobo))}</b> per online payment.</p>
             <label className="mt-3 flex max-w-xs items-center gap-2 text-sm">
               Draft (₦)
-              <input type="number" min={0} value={toNaira(d.feeKobo)} onChange={(e) => setDraft({ ...d, feeKobo: toKobo(e.target.value) })} className="h-10 w-32 rounded-[11px] border border-line bg-surface px-3 text-ink" />
+              <input type="number" min={0} value={toNaira(d.feeKobo)} onChange={(e) => setDraft({ ...d, feeKobo: toKobo(e.target.value) })} className="h-10 w-32 rounded-[11px] border border-line bg-surface px-3 text-ink pointer-coarse:h-11 pointer-coarse:text-base" />
             </label>
           </Panel>
           <Panel title="Plans" action={d.savedAt && <span className="text-xs text-ink-3">Draft saved {shortDate(d.savedAt)}</span>} bodyClassName="p-0">
@@ -63,7 +63,7 @@ export function PaymentSettings() {
                   {(["amountKobo", "firstKobo", "subsequentKobo"] as const).map((k) => (
                     <td key={k} className="px-5 py-2.5">
                       <input type="number" min={0} aria-label={`${p.name} ${k}`} value={toNaira(p[k])} onChange={(e) => edit(i, k, e.target.value)} disabled={k === "subsequentKobo" && p.instalments === 1}
-                        className="h-9 w-28 rounded-[10px] border border-line bg-surface px-2 text-sm text-ink disabled:opacity-40" />
+                        className="h-9 w-28 rounded-[10px] border border-line bg-surface px-2 text-sm text-ink disabled:opacity-40 pointer-coarse:h-11 pointer-coarse:text-base" />
                     </td>
                   ))}
                   <td className="px-5 py-2.5 text-ink-3">{naira(toNaira(data.live.plans[i]?.amountKobo ?? 0))}</td>

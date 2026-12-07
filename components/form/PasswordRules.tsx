@@ -17,7 +17,7 @@ export function PasswordRules({ password }: { password: string }) {
           key={r.label}
           className={cn(
             "inline-flex items-center gap-[5px] rounded-full px-[9px] py-1 text-[11.5px] font-semibold transition",
-            r.on ? "bg-brand-soft text-brand-dark" : "bg-line-2 text-ink-3"
+            r.on ? "bg-brand-soft text-brand-dark" : "bg-line-2 text-ink-2"
           )}
         >
           <span

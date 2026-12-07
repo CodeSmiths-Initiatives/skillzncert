@@ -2,15 +2,15 @@
 
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, CalendarPlus, Repeat, Users } from "lucide-react";
+import { ArrowRight, CalendarDays, CalendarPlus, ChevronDown, Repeat, Users } from "lucide-react";
 import { getHybridPlanAction, getScheduleRequestsAction, requestBatchChangeAction, saveHybridDaysAction } from "@/actions/student/student.actions";
 import { EmptyState, LoadingBlock, MockBadge, PageHeader, Panel, SectionError, StatusPill } from "@/components/dashboard/ui";
 import { FormAlert } from "@/components/form/FormAlert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { NEW_FEATURES_ENABLED } from "@/lib/config/features";
-import { buildScheduleIcs, downloadIcs } from "@/lib/student/ics";
+import { buildScheduleIcs, downloadIcs, googleCalendarLinks } from "@/lib/student/ics";
 import { shortDate } from "@/lib/student/format";
 import type { WeekDay } from "@/lib/types/application.types";
 import type { BatchChangeRequest, HybridDaysPreference } from "@/lib/types/schedule-request.types";
@@ -78,9 +78,31 @@ export function ClassSchedule() {
         sub="Your batch and weekly class times."
         actions={
           schedule && (
-            <Button variant="outline" size="sm" onClick={exportCalendar}>
-              <CalendarPlus /> Add to calendar
-            </Button>
+            <>
+              <Button variant="outline" size="sm" onClick={exportCalendar}>
+                <CalendarPlus /> Add to calendar
+              </Button>
+              <details className="group relative">
+                <summary className={cn(buttonVariants({ variant: "outline", size: "sm" }), "list-none [&::-webkit-details-marker]:hidden")}>
+                  <CalendarDays /> Google Calendar
+                  <ChevronDown className="transition group-open:rotate-180" />
+                </summary>
+                <ul className="absolute right-0 z-20 mt-2 w-max max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-surface py-1 shadow-pop max-sm:left-0 max-sm:right-auto">
+                  {googleCalendarLinks({ title: `Skillz'n'Cert class (${BATCH_LABELS[timeBatch]})`, schedule, weeks: 12 }).map((l) => (
+                    <li key={l.day}>
+                      <a
+                        href={l.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex min-h-11 items-center px-4 text-sm font-semibold text-ink-2 hover:bg-hover hover:text-ink"
+                      >
+                        {l.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </>
           )
         }
       />
@@ -94,7 +116,7 @@ export function ClassSchedule() {
               <Select
                 value={timeBatch}
                 onChange={(e) => setTimeBatch(e.target.value as BatchType)}
-                className="h-9 w-40 rounded-[10px] text-sm"
+                className="h-9 w-40 rounded-[10px] text-sm pointer-coarse:h-11"
                 aria-label="Class time"
               >
                 {BATCHES.map((b) => (
@@ -265,7 +287,7 @@ function ScheduleRequests({ current }: { current: BatchType }) {
                   type="button"
                   aria-pressed={on}
                   onClick={() => setDays((x) => (on ? x.filter((y) => y !== d) : [...x, d]))}
-                  className={cn("h-9 min-w-[52px] rounded-[10px] border-[1.5px] px-3 text-sm font-semibold", on ? "border-brand bg-brand text-white" : "border-line text-ink-2 hover:border-brand")}
+                  className={cn("h-9 min-w-[52px] rounded-[10px] border-[1.5px] px-3 text-sm font-semibold pointer-coarse:h-11", on ? "border-brand bg-brand text-white" : "border-line text-ink-2 hover:border-brand")}
                 >
                   {d}
                 </button>

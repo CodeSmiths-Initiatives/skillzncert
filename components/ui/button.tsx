@@ -23,10 +23,10 @@ const buttonVariants = cva(
       },
       size: {
         default: "h-[46px] px-[22px] has-[>svg]:px-5",
-        sm: "h-9 rounded-[10px] gap-1.5 px-3.5 text-[13px] has-[>svg]:px-3",
+        sm: "h-9 pointer-coarse:h-11 rounded-[10px] gap-1.5 px-3.5 text-[13px] has-[>svg]:px-3",
         lg: "h-[52px] px-7 text-[15px] has-[>svg]:px-6",
-        icon: "size-10 rounded-[11px]",
-        "icon-sm": "size-8 rounded-lg",
+        icon: "size-10 pointer-coarse:size-11 rounded-[11px]",
+        "icon-sm": "size-8 pointer-coarse:size-11 rounded-lg",
         "icon-lg": "size-12",
       },
     },

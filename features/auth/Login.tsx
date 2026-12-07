@@ -83,7 +83,7 @@ export default function Login({ planIntent, next }: Props) {
 				registerHref={authHref("/register", { planIntent, next })}
 				loginHref={authHref("/login", { planIntent, next })}
 			/>
-			<AuthHeading title="Welcome back 👋" lead="Log in to track your growth and continue your application." />
+			<AuthHeading title="Welcome back" lead="Log in to track your growth and continue your application." />
 
 			<form noValidate onSubmit={submit} className="flex flex-col gap-[15px]">
 				{formError && <FormAlert>{formError}</FormAlert>}
@@ -109,7 +109,7 @@ export default function Login({ planIntent, next }: Props) {
 				/>
 
 				<div className="flex justify-end text-[13px]">
-					<Link href="/forgetPassword" className="font-semibold text-brand hover:underline">
+					<Link href="/forgetPassword" className="font-semibold text-brand hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center pointer-coarse:justify-center">
 						Forgot password?
 					</Link>
 				</div>
@@ -122,7 +122,7 @@ export default function Login({ planIntent, next }: Props) {
 
 			<p className="mt-4 text-center text-[13.5px] text-ink-2">
 				New here?{" "}
-				<Link href={authHref("/register", { planIntent, next })} className="font-semibold text-brand hover:underline">
+				<Link href={authHref("/register", { planIntent, next })} className="font-semibold text-brand hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center pointer-coarse:justify-center">
 					Create an account
 				</Link>
 			</p>

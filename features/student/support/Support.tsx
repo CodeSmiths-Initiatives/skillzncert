@@ -84,7 +84,7 @@ export function Support() {
               <Input placeholder="Subject" maxLength={120} value={subject} onChange={(e) => setSubject(e.target.value)} aria-label="Subject" />
               <Textarea placeholder="How can we help?" maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} aria-label="Message" />
               <Button onClick={send} loading={pending}><Send /> Send request</Button>
-              <a href={site.whatsapp.askUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-brand hover:underline">
+              <a href={site.whatsapp.askUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-brand-ink hover:underline pointer-coarse:min-h-11">
                 <MessageCircle className="size-4" /> Or ask us on WhatsApp
               </a>
             </div>
@@ -92,7 +92,7 @@ export function Support() {
           <Panel title="Common questions" bodyClassName="p-0">
             {FAQ.map(([q, a]) => (
               <details key={q} className="group border-b border-line-2 px-5 py-3 last:border-0">
-                <summary className="cursor-pointer list-none text-sm font-semibold text-ink">{q}</summary>
+                <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-semibold text-ink [&::-webkit-details-marker]:hidden">{q}</summary>
                 <p className="mt-2 text-sm text-ink-2">{a}</p>
               </details>
             ))}

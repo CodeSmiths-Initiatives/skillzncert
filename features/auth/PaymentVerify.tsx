@@ -64,10 +64,10 @@ export default function PaymentResult({ reference, cancelled }: Props) {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="flex h-[70px] items-center border-b border-line bg-surface px-4 sm:px-8">
+      <header className="flex h-[70px] items-center border-b border-line bg-surface gutter-x [--gx:1rem] sm:[--gx:2rem]">
         <BrandMark subtitle="Student Portal" />
       </header>
-      <main className="grid min-h-[calc(100vh-70px)] place-items-center px-5 py-8">
+      <main className="grid min-h-[calc(100dvh-70px)] place-items-center pb-[max(2rem,calc(env(safe-area-inset-bottom)+1rem))] pt-8 gutter-x [--gx:1.25rem]">
         <div className="w-full max-w-[520px] overflow-hidden rounded-card border border-line bg-surface text-center shadow-soft print:border-0 print:shadow-none">
           {!result ? <Checking /> : <Outcome result={result} cancelledHint={cancelled} onRetry={() => run(true)} />}
         </div>
@@ -127,7 +127,7 @@ function Shell({
       </div>
       <div className="border-t border-line bg-surface-2 p-4 text-[12.5px] text-ink-3 print:hidden">
         Questions?{" "}
-        <a href={reference ? supportUrl(reference) : site.whatsapp.askUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand hover:underline">
+        <a href={reference ? supportUrl(reference) : site.whatsapp.askUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
           Ask us on WhatsApp
         </a>{" "}
         or call {site.phone}
@@ -188,13 +188,13 @@ function Outcome({ result, cancelledHint, onRetry }: { result: VerifyResult; can
         >
           <p>
             {r.instalmentNumber ? "Thank you! Your instalment has been recorded." : "Welcome aboard! Your enrolment is confirmed."}{" "}
-            Paystack has emailed a receipt to <b className="text-ink">{r.email}</b>.
+            Paystack has emailed a receipt to <b className="text-ink [overflow-wrap:anywhere]">{r.email}</b>.
           </p>
           <dl className="mt-4 rounded-[14px] border border-line bg-surface-2 px-[18px] py-1.5 text-left">
             {rows.map(([k, v]) => (
               <div key={k} className="flex justify-between gap-4 border-b border-line-2 py-2.5 text-[13px] last:border-0">
-                <dt className="text-ink-3">{k}</dt>
-                <dd className="break-all text-right font-semibold text-ink">{v}</dd>
+                <dt className="shrink-0 text-ink-3">{k}</dt>
+                <dd className="min-w-0 text-right font-semibold text-ink [overflow-wrap:anywhere]">{v}</dd>
               </div>
             ))}
           </dl>

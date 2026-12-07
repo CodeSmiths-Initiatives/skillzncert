@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,6 +14,7 @@ import { CATEGORY_LABELS, PLATFORM_FEE_KOBO, expectedFirstChargeKobo, formatNair
 import type { PlanCategory, PlanTier } from "@/lib/plan-intent";
 import { cn } from "@/lib/utils";
 import type { OpenPaystack } from "@/features/payment/PaystackBridge";
+import { PendingPaymentNotice } from "@/features/payment/PendingPaymentNotice";
 
 const PaystackBridge = dynamic(() => import("@/features/payment/PaystackBridge"), { ssr: false });
 
@@ -30,6 +31,8 @@ type Props = {
   initialPlan?: PlanTier;
   /** Category from the student's application (shows "For you"). */
   appliedCategory?: PlanCategory;
+  /** A checkout from this device hasn't been confirmed yet. */
+  hasPendingPayment?: boolean;
 };
 
 const clean = (f: string) => f.replace(/\.$/, "");
@@ -40,7 +43,7 @@ function monthLabel(offsetMonths: number): string {
   return d.toLocaleDateString("en-GB", { month: "short", year: "numeric" });
 }
 
-export default function PaymentPage({ userEmail, initialCategory, initialPlan, appliedCategory }: Props) {
+export default function PaymentPage({ userEmail, initialCategory, initialPlan, appliedCategory, hasPendingPayment }: Props) {
   const router = useRouter();
   const [category, setCategory] = useState<PlanCategory>(initialCategory ?? appliedCategory ?? "online");
   const info = PLAN_CATEGORY_INFO.find((c) => c.category === category) ?? PLAN_CATEGORY_INFO[0];
@@ -57,6 +60,12 @@ export default function PaymentPage({ userEmail, initialCategory, initialPlan, a
   const onReady = useCallback((open: OpenPaystack) => {
     openPaystack.current = open;
   }, []);
+
+  // On phones "Pay now" lives in the bottom bar, far from the summary: bring any error into view
+  const errorRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [error]);
 
   const publicKey = process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY ?? "";
   const totalToday = expectedFirstChargeKobo(plan);
@@ -109,17 +118,17 @@ export default function PaymentPage({ userEmail, initialCategory, initialPlan, a
   const payLabel = busy ? "Opening secure checkout…" : `Pay ${formatNairaFromKobo(totalToday)}`;
 
   return (
-    <div className="min-h-screen bg-background pb-28 lg:pb-10">
+    <div className="min-h-screen bg-background pb-[calc(7rem+env(safe-area-inset-bottom))] lg:pb-10">
       {publicKey && <PaystackBridge publicKey={publicKey} onReady={onReady} />}
 
-      <header className="sticky top-0 z-30 flex h-[70px] items-center gap-4 border-b border-line bg-glass px-4 backdrop-blur-md sm:px-8">
+      <header className="sticky top-0 z-30 flex h-[70px] items-center gap-4 border-b border-line bg-glass backdrop-blur-md gutter-x [--gx:1rem] sm:[--gx:2rem]">
         <BrandMark subtitle="Student Portal" />
-        <Link href="/applicationLanding" className="ml-auto inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline">
+        <Link href="/applicationLanding" className="ml-auto inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline pointer-coarse:min-h-11">
           <ArrowLeft className="size-4" /> Back to application
         </Link>
       </header>
 
-      <main className="mx-auto max-w-[1180px] px-4 pt-7 sm:px-8">
+      <main className="mx-auto max-w-[1180px] pt-7 gutter-x [--gx:1rem] sm:[--gx:2rem]">
         {/* Head */}
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
@@ -138,6 +147,8 @@ export default function PaymentPage({ userEmail, initialCategory, initialPlan, a
           </div>
         </div>
 
+        {hasPendingPayment && <PendingPaymentNotice className="mt-5" />}
+
         {appliedCategory && (
           <div className="mt-5 flex items-center gap-3 rounded-[14px] border border-[#cde2e4] bg-brand-soft px-4 py-3 text-[13.5px] text-brand-dark">
             <GraduationCap aria-hidden className="size-[18px] shrink-0" />
@@ -149,7 +160,7 @@ export default function PaymentPage({ userEmail, initialCategory, initialPlan, a
         )}
 
         {/* Tabs */}
-        <div role="tablist" aria-label="Plan category" className="my-5 flex w-full gap-1 rounded-[14px] border border-line bg-surface p-[5px] shadow-soft">
+        <div role="tablist" aria-label="Plan category" className="my-5 flex w-full gap-1 rounded-[14px] border border-line bg-surface p-[5px] shadow-soft max-sm:flex-col">
           {PLAN_CATEGORY_INFO.map((c) => {
             const on = c.category === category;
             return (
@@ -160,7 +171,7 @@ export default function PaymentPage({ userEmail, initialCategory, initialPlan, a
                 aria-selected={on}
                 onClick={() => changeCategory(c.category)}
                 className={cn(
-                  "flex-1 rounded-[10px] px-3 py-2.5 text-center text-[13px] font-bold transition sm:text-sm",
+                  "min-h-11 flex-1 rounded-[10px] px-3 py-2.5 text-center text-[13px] font-bold transition sm:text-sm",
                   on ? "bg-brand text-white shadow-[0_6px_14px_-6px_rgba(26,92,99,.8)]" : "text-ink-2 hover:text-ink"
                 )}
               >
@@ -220,7 +231,7 @@ export default function PaymentPage({ userEmail, initialCategory, initialPlan, a
                       <b className="block whitespace-nowrap text-2xl tracking-[-.6px] text-ink">
                         {formatNairaFromKobo(config.installments.firstPayment)}
                       </b>
-                      <small className="whitespace-nowrap text-xs text-ink-3">
+                      <small className="text-xs text-ink-3 sm:whitespace-nowrap">
                         {parts > 1
                           ? `× ${parts} · every ${config.installments.intervalMonths} months · total ${formatNairaFromKobo(config.amount)}`
                           : "one-time payment"}
@@ -309,7 +320,7 @@ export default function PaymentPage({ userEmail, initialCategory, initialPlan, a
               </dl>
 
               {error && (
-                <div className="mt-3">
+                <div ref={errorRef} className="mt-3 scroll-mt-24">
                   <FormAlert>{error}</FormAlert>
                 </div>
               )}
@@ -331,7 +342,7 @@ export default function PaymentPage({ userEmail, initialCategory, initialPlan, a
       </main>
 
       {/* Mobile pay bar */}
-      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-line bg-surface px-4 py-3 shadow-[0_-10px_24px_-18px_rgba(0,0,0,.35)] lg:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-line bg-surface pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_24px_-18px_rgba(0,0,0,.35)] gutter-x [--gx:1rem] lg:hidden">
         <div className="min-w-0">
           <small className="block text-xs text-ink-3">Total today</small>
           <b className="text-lg text-ink">{formatNairaFromKobo(totalToday)}</b>

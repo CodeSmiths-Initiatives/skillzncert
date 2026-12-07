@@ -47,8 +47,8 @@ export function PaymentDocument({ doc, onClose }: { doc: PaymentDocumentData | n
                 ] as [string, string][]
               ).map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-4 border-b border-line-2 py-2 last:border-0">
-                  <dt className="text-ink-3">{k}</dt>
-                  <dd className="break-all text-right font-semibold text-ink">{v}</dd>
+                  <dt className="shrink-0 text-ink-3">{k}</dt>
+                  <dd className="min-w-0 text-right font-semibold text-ink [overflow-wrap:anywhere]">{v}</dd>
                 </div>
               ))}
             </dl>

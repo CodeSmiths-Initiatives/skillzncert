@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { ThemeScript } from "@/components/theme/ThemeScript";
+import { PendingPaymentNotice } from "@/features/payment/PendingPaymentNotice";
+import { hasPendingReference } from "@/lib/payments/pending-ref";
 import { requireDashboardUser } from "@/lib/auth/dashboard-user";
 import { THEME_COOKIE, parseTheme } from "@/lib/theme";
 
@@ -17,6 +19,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         username={user.username}
         showThemeToggle
         theme={theme}
+        notice={!admin && (await hasPendingReference()) ? <PendingPaymentNotice className="mb-5" /> : null}
       >
         {children}
       </DashboardShell>

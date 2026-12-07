@@ -14,14 +14,21 @@ type DashboardShellProps = {
   username: string;
   showThemeToggle: boolean;
   theme: Theme;
+  /** Optional banner above the page content (e.g. a payment being confirmed). */
+  notice?: React.ReactNode;
   children: React.ReactNode;
 };
 
-export function DashboardShell({ role, username, showThemeToggle, theme, children }: DashboardShellProps) {
+export function DashboardShell({ role, username, showThemeToggle, theme, notice, children }: DashboardShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loggingOut, startLogout] = useTransition();
+
+  // Close the mobile drawer whenever the page changes (links already close it; this covers back/forward)
+  useEffect(() => {
+    setSidebarOpen(false); // eslint-disable-line react-hooks/set-state-in-effect -- sync with navigation
+  }, [pathname]);
 
   // Close the mobile drawer on Escape
   useEffect(() => {
@@ -75,7 +82,10 @@ export function DashboardShell({ role, username, showThemeToggle, theme, childre
           showThemeToggle={showThemeToggle}
           theme={theme}
         />
-        <main className="w-full max-w-[1440px] flex-1 px-4 pb-12 pt-6 sm:px-8 sm:pt-7">{children}</main>
+        <main className="w-full max-w-[1440px] flex-1 pb-[max(3rem,calc(env(safe-area-inset-bottom)+1.5rem))] pt-6 gutter-x [--gx:1rem] sm:pt-7 sm:[--gx:2rem]">
+          {notice}
+          {children}
+        </main>
       </div>
     </div>
   );

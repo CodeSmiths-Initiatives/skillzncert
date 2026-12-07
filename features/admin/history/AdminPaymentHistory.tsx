@@ -60,10 +60,10 @@ export function AdminPaymentHistory() {
             ))}
           </FilterSelect>
           <label className="flex items-center gap-1.5 text-xs text-ink-3">From
-            <input type="date" value={h.filters.from} onChange={(e) => h.setFilters({ from: e.target.value })} className="h-10 rounded-[11px] border border-line bg-surface px-2 text-sm text-ink" />
+            <input type="date" value={h.filters.from} onChange={(e) => h.setFilters({ from: e.target.value })} className="h-10 rounded-[11px] border border-line bg-surface px-2 text-sm text-ink pointer-coarse:h-11 pointer-coarse:text-base" />
           </label>
           <label className="flex items-center gap-1.5 text-xs text-ink-3">To
-            <input type="date" value={h.filters.to} onChange={(e) => h.setFilters({ to: e.target.value })} className="h-10 rounded-[11px] border border-line bg-surface px-2 text-sm text-ink" />
+            <input type="date" value={h.filters.to} onChange={(e) => h.setFilters({ to: e.target.value })} className="h-10 rounded-[11px] border border-line bg-surface px-2 text-sm text-ink pointer-coarse:h-11 pointer-coarse:text-base" />
           </label>
         </FilterBar>
         {h.loading && !h.data ? (

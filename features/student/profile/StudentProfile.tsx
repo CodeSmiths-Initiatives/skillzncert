@@ -1,13 +1,15 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, Edit3, IdCard, Printer, Save, UserRound, X } from "lucide-react";
+import { ArrowRight, BadgeCheck, Edit3, IdCard, Printer, Save, Upload, UserRound, X } from "lucide-react";
 import { EmptyState, LoadingBlock, PageHeader, Panel, SectionError } from "@/components/dashboard/ui";
 import { FormAlert } from "@/components/form/FormAlert";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { compressImageForUpload } from "@/lib/application/compress-image";
 import { CATEGORIES, COUNTRIES, NETWORKS, NIGERIAN_STATES, STATE_LABELS } from "@/lib/application/fields";
 import { formatPhone } from "@/lib/application/phone";
 import type { EnrollmentData } from "@/lib/services/enrollment.service";
@@ -58,7 +60,7 @@ function Row({ label, value, children, error, full }: { label: string; value?: R
   return (
     <div className={full ? "sm:col-span-2" : undefined} data-state={error ? "error" : undefined}>
       <dt className="mb-1 text-[11px] font-bold uppercase tracking-[.5px] text-ink-3">{label}</dt>
-      <dd className="text-sm font-semibold text-ink">{children ?? (value || <span className="font-normal text-ink-3">Not provided</span>)}</dd>
+      <dd className="text-sm font-semibold text-ink [overflow-wrap:anywhere]">{children ?? (value || <span className="font-normal text-ink-3">Not provided</span>)}</dd>
       {error && <p role="alert" className="mt-1 text-xs font-medium text-accent-red">{error}</p>}
     </div>
   );
@@ -73,7 +75,7 @@ function ProfileBody({ enrollment, email, onSaved }: { enrollment: EnrollmentDat
       {editing ? (
         <Input
           aria-label={label}
-          className="h-10"
+          className="h-10 pointer-coarse:h-11"
           type={opts.type}
           inputMode={opts.inputMode}
           maxLength={opts.maxLength}
@@ -88,7 +90,7 @@ function ProfileBody({ enrollment, email, onSaved }: { enrollment: EnrollmentDat
   const select = (key: keyof ProfileForm, label: string, options: readonly { value: string; label: string }[], display?: string) => (
     <Row label={label} value={display ?? String(form[key] ?? "")}>
       {editing ? (
-        <Select aria-label={label} className="h-10" value={String(form[key] ?? "")} onChange={(e) => set(key, e.target.value as never)}>
+        <Select aria-label={label} className="h-10 pointer-coarse:h-11" value={String(form[key] ?? "")} onChange={(e) => set(key, e.target.value as never)}>
           <option value="">Select…</option>
           {options.map((o) => (
             <option key={o.value} value={o.value}>
@@ -128,10 +130,10 @@ function ProfileBody({ enrollment, email, onSaved }: { enrollment: EnrollmentDat
         </div>
       )}
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="flex flex-col gap-5">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="flex min-w-0 flex-col gap-5">
           <Panel title="Personal information">
-            <dl className="grid gap-5 sm:grid-cols-2">
+            <dl className="grid grid-cols-[minmax(0,1fr)] gap-5 sm:grid-cols-2">
               {text("firstName", "First name", { maxLength: 20 })}
               {text("lastName", "Last name", { maxLength: 20 })}
               {text("phoneNumber", "WhatsApp number", { type: "tel", inputMode: "tel", maxLength: 18, display: formatPhone(form.phoneNumber) })}
@@ -140,14 +142,14 @@ function ProfileBody({ enrollment, email, onSaved }: { enrollment: EnrollmentDat
             </dl>
           </Panel>
           <Panel title="Contact & address">
-            <dl className="grid gap-5 sm:grid-cols-2">
+            <dl className="grid grid-cols-[minmax(0,1fr)] gap-5 sm:grid-cols-2">
               {text("address", "Residential address")}
               {select("state", "State", NIGERIAN_STATES.map((s) => ({ value: s, label: STATE_LABELS[s] ?? s })), STATE_LABELS[form.state] ?? form.state)}
               {select("country", "Country", COUNTRIES.map((c) => ({ value: c, label: c })))}
             </dl>
           </Panel>
           <Panel title="Education">
-            <dl className="grid gap-5 sm:grid-cols-2">
+            <dl className="grid grid-cols-[minmax(0,1fr)] gap-5 sm:grid-cols-2">
               {select("currentEducationLevel", "Category", CATEGORIES)}
               {text("yearOfStudy", "Year of study", { inputMode: "numeric", maxLength: 4 })}
               {text("universityAttending", "Institution")}
@@ -156,7 +158,7 @@ function ProfileBody({ enrollment, email, onSaved }: { enrollment: EnrollmentDat
                 {editing ? (
                   <Select
                     aria-label="NetAcad account"
-                    className="h-10"
+                    className="h-10 pointer-coarse:h-11"
                     value={form.hasNetacadAccount ? "yes" : "no"}
                     onChange={(e) => {
                       set("hasNetacadAccount", e.target.value === "yes");
@@ -176,14 +178,14 @@ function ProfileBody({ enrollment, email, onSaved }: { enrollment: EnrollmentDat
             </dl>
           </Panel>
           <Panel title="Free data & referral">
-            <dl className="grid gap-5 sm:grid-cols-2">
+            <dl className="grid grid-cols-[minmax(0,1fr)] gap-5 sm:grid-cols-2">
               {select("preferredNetwork", "Data network", NETWORKS.map((n) => ({ value: n.value, label: n.label })), NETWORKS.find((n) => n.value === form.preferredNetwork)?.label)}
               {text("numberForData", "Number for free data", { type: "tel", inputMode: "tel", maxLength: 18, display: formatPhone(form.numberForData) })}
               {text("referralCode", "Referral code")}
             </dl>
           </Panel>
           <Panel title="Documents">
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-5 sm:grid-cols-2">
               <DocumentTile label="Passport photograph" url={enrollment.passport?.url} file={p.passport} onFile={p.setPassport} editing={editing} error={editing ? errors.passport : undefined} />
               <DocumentTile label="School ID card" url={enrollment.schoolIdCard?.url} file={p.schoolId} onFile={p.setSchoolId} editing={editing} error={editing ? errors.schoolIdCard : undefined} />
             </div>
@@ -197,29 +199,60 @@ function ProfileBody({ enrollment, email, onSaved }: { enrollment: EnrollmentDat
 }
 
 function DocumentTile({ label, url, file, onFile, editing, error }: { label: string; url?: string; file: File | null; onFile: (f: File | null) => void; editing: boolean; error?: string }) {
+  const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!file) {
+      setPreview(null); // eslint-disable-line react-hooks/set-state-in-effect -- derived from the file prop
+      return;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    setPreview(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file]);
+
+  const shown = preview ?? url;
+
   return (
     <div>
       <p className="mb-2 text-[11px] font-bold uppercase tracking-[.5px] text-ink-3">{label}</p>
       <div className="grid h-40 place-items-center overflow-hidden rounded-xl border border-line bg-surface-2">
-        {url ? (
-          // eslint-disable-next-line @next/next/no-img-element -- Strapi media URL (host not configured for next/image)
-          <img src={url} alt={label} className="max-h-full max-w-full object-contain" />
+        {shown ? (
+          // eslint-disable-next-line @next/next/no-img-element -- Strapi media URL or local preview (host not configured for next/image)
+          <img src={shown} alt={preview ? `${label} (new)` : label} className="max-h-full max-w-full object-contain" />
         ) : (
           <span className="text-sm text-ink-3">Not uploaded</span>
         )}
       </div>
       {editing && (
-        <label className="mt-2 block text-sm">
-          <span className="sr-only">Replace {label}</span>
-          <input
-            type="file"
-            accept="image/png,image/jpeg"
-            onChange={(e) => onFile(e.target.files?.[0] ?? null)}
-            className="block w-full text-xs text-ink-2 file:mr-3 file:rounded-lg file:border file:border-line file:bg-surface file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-ink"
-          />
-          {file && !error && <span className="mt-1 block text-xs text-brand-ink">Will replace on save: {file.name}</span>}
+        <div className="mt-2">
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[10px] border border-line bg-surface px-3.5 text-[13px] font-semibold text-ink-2 transition focus-within:ring-[3px] focus-within:ring-brand/25 hover:border-brand">
+            <input
+              type="file"
+              accept="image/png,image/jpeg"
+              className="sr-only"
+              onChange={async (e) => {
+                const picked = e.target.files?.[0] ?? null;
+                e.target.value = "";
+                if (!picked) return;
+                // Large phone photos are resized first; the 1MB check runs on the result
+                setBusy(true);
+                const prepared = await compressImageForUpload(picked);
+                setBusy(false);
+                onFile(prepared);
+              }}
+            />
+            {busy ? (
+              <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-brand/30 border-t-brand" />
+            ) : (
+              <Upload aria-hidden className="size-4" />
+            )}
+            {busy ? "Preparing photo…" : file ? "Choose another photo" : `Replace ${label.toLowerCase()}`}
+          </label>
+          {file && !error && <span className="mt-1 block text-xs text-brand-ink [overflow-wrap:anywhere]">Will replace on save: {file.name}</span>}
           {error && <span role="alert" className="mt-1 block text-xs font-medium text-accent-red">{error}</span>}
-        </label>
+        </div>
       )}
     </div>
   );
@@ -256,7 +289,7 @@ function IdCardPanel({ enrollment, email }: { enrollment: EnrollmentData; email:
             </div>
             <dl className="min-w-0 text-xs">
               <dt className="sr-only">Name</dt>
-              <dd className="truncate text-base font-bold text-ink">
+              <dd className="text-base font-bold leading-snug text-ink [overflow-wrap:anywhere]">
                 {enrollment.firstName} {enrollment.lastName}
               </dd>
               <dt className="mt-1.5 text-[10px] font-bold uppercase tracking-[.5px] text-ink-3">Student no.</dt>

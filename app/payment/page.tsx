@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import Payment from "@/features/auth/Payment";
 import { getAuthUser } from "@/lib/auth/get-auth-user";
 import { fetchOwnEnrollment, type OwnEnrollment } from "@/lib/payments/own-enrollment";
+import { hasPendingReference } from "@/lib/payments/pending-ref";
 import { APPLICATION_TO_PLAN_CATEGORY } from "@/lib/payments/pricing";
 import { parsePlanIntent, withPlanIntent } from "@/lib/plan-intent";
 
@@ -41,6 +42,7 @@ export default async function PaymentPage({ searchParams }: { searchParams: Sear
       initialCategory={intent.category ?? appliedCategory}
       initialPlan={intent.plan}
       appliedCategory={appliedCategory}
+      hasPendingPayment={await hasPendingReference()}
     />
   );
 }
