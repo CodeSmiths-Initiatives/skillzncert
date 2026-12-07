@@ -14,10 +14,12 @@ type DashboardShellProps = {
   username: string;
   showThemeToggle: boolean;
   theme: Theme;
+  /** Optional banner above the page content (e.g. a payment being confirmed). */
+  notice?: React.ReactNode;
   children: React.ReactNode;
 };
 
-export function DashboardShell({ role, username, showThemeToggle, theme, children }: DashboardShellProps) {
+export function DashboardShell({ role, username, showThemeToggle, theme, notice, children }: DashboardShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -75,7 +77,10 @@ export function DashboardShell({ role, username, showThemeToggle, theme, childre
           showThemeToggle={showThemeToggle}
           theme={theme}
         />
-        <main className="w-full max-w-[1440px] flex-1 px-4 pb-12 pt-6 sm:px-8 sm:pt-7">{children}</main>
+        <main className="w-full max-w-[1440px] flex-1 px-4 pb-12 pt-6 sm:px-8 sm:pt-7">
+          {notice}
+          {children}
+        </main>
       </div>
     </div>
   );
