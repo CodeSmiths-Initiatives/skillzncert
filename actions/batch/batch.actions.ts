@@ -189,16 +189,3 @@ export async function getPaidEnrollmentsCountAction(
     };
   }
 }
-
-// ============================================================================
-// Exports
-// ============================================================================
-
-export const BatchActions = {
-  getBatchStatisticsAction,
-  getCurrentBatchInfoAction,
-  getBatchConfigAction,
-  getPaidEnrollmentsCountAction,
-};
-
-export default BatchActions;
