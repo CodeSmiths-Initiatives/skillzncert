@@ -141,6 +141,7 @@ export function FileDrop({
   onFile,
   invalid,
   label,
+  busy,
 }: {
   file: File | null;
   accept: string;
@@ -148,6 +149,8 @@ export function FileDrop({
   onFile: (file: File | null) => void;
   invalid?: boolean;
   label: string;
+  /** Compressing the picked photo. */
+  busy?: boolean;
 }) {
   const id = useId();
   const [over, setOver] = useState(false);
@@ -193,7 +196,12 @@ export function FileDrop({
           e.target.value = ""; // allow re-selecting the same file
         }}
       />
-      {file ? (
+      {busy ? (
+        <span role="status" className="flex items-center gap-2 text-[13px] font-semibold text-brand-dark">
+          <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-brand/30 border-t-brand" />
+          Preparing your photo…
+        </span>
+      ) : file ? (
         <>
           {preview ? (
             // eslint-disable-next-line @next/next/no-img-element -- local object URL preview
@@ -210,7 +218,7 @@ export function FileDrop({
             type="button"
             onClick={() => onFile(null)}
             aria-label={`Remove ${label}`}
-            className="absolute right-2.5 top-2.5 z-10 grid size-[30px] place-items-center rounded-[9px] border border-line bg-surface text-accent-red hover:bg-accent-red-soft"
+            className="absolute right-2.5 top-2.5 z-10 grid size-[30px] place-items-center pointer-coarse:size-11 rounded-[9px] border border-line bg-surface text-accent-red hover:bg-accent-red-soft"
           >
             <Trash2 className="size-4" />
           </button>
@@ -220,7 +228,10 @@ export function FileDrop({
           <div className="mb-1 grid size-[52px] place-items-center rounded-[14px] border border-line bg-surface text-brand">
             <Upload className="size-6" />
           </div>
-          <b className="text-sm text-ink">Click or drag to upload</b>
+          <b className="text-sm text-ink">
+            <span className="pointer-coarse:hidden">Click or drag to upload</span>
+            <span className="hidden pointer-coarse:inline">Tap to choose a photo</span>
+          </b>
           <small className="text-xs text-ink-3">{hint}</small>
         </>
       )}

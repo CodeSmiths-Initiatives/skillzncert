@@ -8,6 +8,16 @@
  */
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *):not(:where([data-theme=light], [data-theme=light] *)));
 
+/*
+ * Side padding that also clears the notch in landscape (viewport-fit=cover, app/layout.tsx).
+ * Set the normal gutter with --gx, e.g. `gutter-x [--gx:1rem] sm:[--gx:2rem]`. Put it on inner
+ * content wrappers so backgrounds stay full-bleed.
+ */
+@utility gutter-x {
+  padding-left: max(var(--gx, 1rem), calc(env(safe-area-inset-left) + 0.75rem));
+  padding-right: max(var(--gx, 1rem), calc(env(safe-area-inset-right) + 0.75rem));
+}
+
 /* ==========================================================================
    Design tokens → Tailwind utilities
    `inline` makes each utility read the CSS variable on the element itself,

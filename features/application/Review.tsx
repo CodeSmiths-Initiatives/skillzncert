@@ -23,7 +23,7 @@ function Block({ title, step, rows, onEdit }: { title: string; step: StepNumber;
         <button
           type="button"
           onClick={() => onEdit(step)}
-          className="ml-auto inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand hover:underline"
+          className="ml-auto inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand hover:underline pointer-coarse:-my-3 pointer-coarse:min-h-11 pointer-coarse:px-2"
           aria-label={`Edit ${title.toLowerCase()}`}
         >
           <Pencil aria-hidden className="size-3.5" />
