@@ -2,8 +2,10 @@
 
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, CalendarPlus, ChevronDown, Repeat, Users } from "lucide-react";
+import { ArrowRight, CalendarDays, CalendarPlus, ChevronDown, Clock, Repeat, Users } from "lucide-react";
 import { getHybridPlanAction, getScheduleRequestsAction, requestBatchChangeAction, saveHybridDaysAction } from "@/actions/student/student.actions";
+import { formatYmd } from "@/lib/schedule/individual";
+import { useClassWeek } from "./useClassWeek";
 import { EmptyState, LoadingBlock, MockBadge, PageHeader, Panel, SectionError, StatusPill } from "@/components/dashboard/ui";
 import { FormAlert } from "@/components/form/FormAlert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -16,7 +18,7 @@ import type { WeekDay } from "@/lib/types/application.types";
 import type { BatchChangeRequest, HybridDaysPreference } from "@/lib/types/schedule-request.types";
 import { BATCH_LABELS, type BatchType } from "@/lib/types/schedule.types";
 import { cn } from "@/lib/utils";
-import { useEnrollment, useTimetables } from "../useStudentBasics";
+import { useEnrollment } from "../useStudentBasics";
 import { Timetable } from "./Timetable";
 import { getUserPaymentDues } from "@/actions/payment/payment-dues.actions";
 
@@ -24,13 +26,19 @@ const BATCHES: BatchType[] = ["morning", "noon", "evening"];
 
 export function ClassSchedule() {
   const { enrollment, state: eState, reload: reloadEnrollment } = useEnrollment();
-  const { timetables, state: tState, reload: reloadTimetables } = useTimetables();
-  // Decision 1: no time-of-day batch is stored yet, so the student picks which timetable to view.
-  const [timeBatch, setTimeBatch] = useState<BatchType>("morning");
-  const schedule = timetables[timeBatch];
+  // Shared with Overview: personal schedule on the days it applies, the chosen batch otherwise
+  const c = useClassWeek();
+  const { timeBatch, setTimeBatch, personal, personalStatus, calendar } = c;
+  const tState = c.state;
+  const reloadTimetables = c.reload;
+  const schedule = c.week.schedule;
+  const modes = c.week.modes;
+  const usePersonal = c.personalThisWeek;
+  const allPersonal = c.week.personalDays.length === 7;
 
   const exportCalendar = async () => {
-    if (!schedule) return;
+    const cal = calendar.schedule;
+    if (!cal) return;
     const dues = await getUserPaymentDues().catch(() => null);
     const dueEvents =
       dues && dues.success
@@ -39,8 +47,8 @@ export function ClassSchedule() {
             .map((d) => ({ date: d.dueDate, label: `Skillz'n'Cert instalment ${d.installmentNumber} due` }))
         : [];
     downloadIcs(
-      `skillzncert-${timeBatch}-classes.ics`,
-      buildScheduleIcs({ title: `Skillz'n'Cert class (${BATCH_LABELS[timeBatch]})`, schedule, weeks: 12, dues: dueEvents })
+      calendar.file,
+      buildScheduleIcs({ title: calendar.title, schedule: cal, weeks: 12, dues: dueEvents, period: calendar.period, modes: calendar.modes })
     );
   };
 
@@ -77,7 +85,7 @@ export function ClassSchedule() {
         title="Class schedule"
         sub="Your batch and weekly class times."
         actions={
-          schedule && (
+          calendar.schedule && (
             <>
               <Button variant="outline" size="sm" onClick={exportCalendar}>
                 <CalendarPlus /> Add to calendar
@@ -88,7 +96,7 @@ export function ClassSchedule() {
                   <ChevronDown className="transition group-open:rotate-180" />
                 </summary>
                 <ul className="absolute right-0 z-20 mt-2 w-max max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-line bg-surface py-1 shadow-pop max-sm:left-0 max-sm:right-auto">
-                  {googleCalendarLinks({ title: `Skillz'n'Cert class (${BATCH_LABELS[timeBatch]})`, schedule, weeks: 12 }).map((l) => (
+                  {googleCalendarLinks({ title: calendar.title, schedule: calendar.schedule, weeks: 12, period: calendar.period, modes: calendar.modes }).map((l) => (
                     <li key={l.day}>
                       <a
                         href={l.url}
@@ -109,8 +117,17 @@ export function ClassSchedule() {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <Panel
-          title="This week"
+          title={
+            usePersonal ? (
+              <span className="flex flex-wrap items-center gap-2">
+                This week <StatusPill tone="info">Personal schedule</StatusPill>
+              </span>
+            ) : (
+              "This week"
+            )
+          }
           action={
+            allPersonal ? undefined : (
             <label className="flex items-center gap-2 text-sm text-ink-2">
               <span className="hidden sm:inline">Class time</span>
               <Select
@@ -126,11 +143,27 @@ export function ClassSchedule() {
                 ))}
               </Select>
             </label>
+            )
           }
           bodyClassName="p-0"
         >
+          {personal && personalStatus && personalStatus.state !== "ended" && (
+            <div className="flex gap-2.5 border-b border-line-2 bg-surface-2 px-5 py-3 text-sm text-ink-2">
+              <Clock aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-ink" />
+              <p>
+                {personalStatus.state === "active" ? (
+                  <>
+                    Admissions set a personal timetable for you{personal.until ? `, until ${formatYmd(personal.until)}` : ""}. It replaces your batch timetable.
+                  </>
+                ) : (
+                  <>Your personal timetable starts {formatYmd(personal.from!)}. Until then, you follow your batch timetable{usePersonal ? "; days from then are shown with their class mode" : ""}.</>
+                )}
+                {personal.reason && <span className="mt-0.5 block text-ink">Reason: {personal.reason}</span>}
+              </p>
+            </div>
+          )}
           {schedule ? (
-            <Timetable schedule={schedule} />
+            <Timetable schedule={schedule} modes={modes} />
           ) : (
             <EmptyState icon={CalendarDays} title="Timetable not published yet" text={`The ${BATCH_LABELS[timeBatch].toLowerCase()} timetable will appear here once admissions publishes it.`} />
           )}

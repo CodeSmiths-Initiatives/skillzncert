@@ -8,12 +8,16 @@ import { PLATFORM_FEE_KOBO } from "@/lib/payments/pricing";
 import { dueLabel, naira, nairaFromKobo, shortDate } from "@/lib/student/format";
 import { useStudentPayments } from "../payments/useStudentPayments";
 import { Timetable } from "../schedule/Timetable";
-import { useEnrollment, useTimetables } from "../useStudentBasics";
+import { useEnrollment } from "../useStudentBasics";
+import { useClassWeek } from "../schedule/useClassWeek";
+import { BATCH_LABELS } from "@/lib/types/schedule.types";
 
 export function StudentOverview({ username }: { username: string }) {
   const { enrollment, state, reload } = useEnrollment();
   const pay = useStudentPayments();
-  const { timetables, state: tState } = useTimetables();
+  // Same logic as Class schedule (personal schedule where it applies, the chosen batch otherwise)
+  const classes = useClassWeek();
+  const tState = classes.state;
 
   if (state === "loading") {
     return (
@@ -87,7 +91,16 @@ export function StudentOverview({ username }: { username: string }) {
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel
-          title="This week's classes"
+          title={
+            <span className="flex flex-wrap items-center gap-2">
+              This week&apos;s classes
+              {classes.personalThisWeek ? (
+                <StatusPill tone="info">Personal schedule</StatusPill>
+              ) : (
+                <span className="text-xs font-semibold text-ink-3">{BATCH_LABELS[classes.timeBatch]}</span>
+              )}
+            </span>
+          }
           action={
             <Link href="/dashboard/schedule" className="text-sm font-semibold text-brand-ink hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">
               Full schedule
@@ -99,8 +112,8 @@ export function StudentOverview({ username }: { username: string }) {
             <LoadingBlock />
           ) : tState === "error" ? (
             <SectionError message="We couldn't load the timetable." />
-          ) : timetables.morning ? (
-            <Timetable schedule={timetables.morning} compact />
+          ) : classes.week.schedule ? (
+            <Timetable schedule={classes.week.schedule} modes={classes.week.modes} compact />
           ) : (
             <EmptyState icon={CalendarDays} title="Timetable not published yet" text="Your class times will appear here." />
           )}

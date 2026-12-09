@@ -19,6 +19,8 @@ import {
   saveHybridDays,
 } from "@/lib/services/schedule-request.service";
 import { createTicket, fetchTickets, replyToTicket } from "@/lib/services/support-ticket.service";
+import { fetchMyIndividualSchedule } from "@/lib/services/individual-schedule.service";
+import type { IndividualSchedule } from "@/lib/schedule/individual";
 import { getEnrollmentData } from "@/lib/services/enrollment.service";
 import { APPLICATION_TO_PLAN_CATEGORY } from "@/lib/payments/pricing";
 import type { Announcement } from "@/lib/types/announcement.types";
@@ -151,4 +153,14 @@ export async function replyToTicketAction(input: { ticketId: unknown; message: u
 /** The admin's online / in-person day plan per batch (flag only). */
 export async function getHybridPlanAction(): Promise<Result<HybridPlan>> {
   return run(({ token }) => getHybridPlan(token));
+}
+
+/* ---------------- Individual (personal) class schedule ---------------- */
+/** The student's own personal schedule, if the admin set one (any status; the page decides what applies). */
+export async function getMyIndividualScheduleAction(): Promise<Result<IndividualSchedule | null>> {
+  return run(async ({ userId, token }) => {
+    const s = await fetchMyIndividualSchedule(token, userId);
+    // Only what the student needs: no admin name
+    return s ? { ...s, updatedBy: "" } : null;
+  });
 }

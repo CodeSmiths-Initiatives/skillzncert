@@ -278,6 +278,30 @@ replacing a mock means changing only the service body.
 - **Strapi:** `api::support-ticket.support-ticket` — `user` (relation), `subject` (string ≤120), `category` (enum `payment|class|account|data|other`), `status` (enum `open|answered|resolved`). `api::ticket-message.ticket-message` — `ticket` (relation), `from` (enum `student|support`), `body` (text ≤2000), `author` (relation to user).
 - **Permissions:** Authenticated: create/find own tickets and messages (policy on `user`). Admin: full (Module 7 support inbox).
 
+### Individual class schedules (Module 8c)
+- **Service:** `lib/services/individual-schedule.service.ts` — `fetchIndividualSchedules(token)`,
+  `fetchMyIndividualSchedule(token, userId)`, `saveIndividualSchedules(token, schedules)`,
+  `removeIndividualSchedule(token, userId)`
+- **Types / rules:** `lib/schedule/individual.ts` — `IndividualSchedule`, `PersonalDay`, `validateIndividual`
+- **Actions:** admin `actions/admin/individual-schedule.actions.ts` (flag + `requireAdmin()`;
+  students and whole batches are resolved from the real enrollments, "whole batch" = `batchName`);
+  student `getMyIndividualScheduleAction` in `actions/student/student.actions.ts` (own user id only).
+- **UI:** Batch schedule → Individual schedules (admin); Class schedule shows "Personal schedule"
+  while one applies, and the .ics / Google Calendar links use its days, start date and end date
+  (`UNTIL`), with online / in person in the event title.
+- **Strapi content type:** `api::individual-schedule.individual-schedule` —
+  `user` (relation, oneToOne to users-permissions user, unique: one personal schedule per student),
+  `enrollment` (relation to enrollment), `days` (json: 7 × `{ day, off, start "HH:MM", end "HH:MM",
+  mode "online"|"in-person" }`), `from` (date, optional), `until` (date, optional),
+  `reason` (string, ≤80, shown to the student), `baseTimetable` (enum `morning|noon|evening`,
+  optional), `groupLabel` (string, optional, e.g. "Batch 3" when set for a whole batch),
+  `updatedBy` (relation to user).
+- **Permissions:** Authenticated: `find` **own only** (policy on `user` = me; never other students').
+  Admin role / server token: `find`, `create`, `update`, `delete`.
+- **Notes:** saving for several students should be one request (a custom bulk route, or a
+  transaction) so a batch is never half-updated. Add an audit entry (`schedule_updated`) per save
+  and removal once it's real.
+
 ## Other Module 6 items
 
 - **`enrollment.timeBatch`** (enum `morning|noon|evening`): which timetable a student attends. Until it exists the Class schedule page lets the student pick which timetable to view.

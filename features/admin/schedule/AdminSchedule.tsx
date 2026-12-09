@@ -19,6 +19,7 @@ import type { WeekDay } from "@/lib/types/application.types";
 import type { BatchChangeRequest, DayMode, HybridPlan } from "@/lib/types/schedule-request.types";
 import { BATCH_LABELS, DAY_LABELS, DEFAULT_BATCH_SCHEDULES, type BatchType, type DaySchedule, type TimeSlot } from "@/lib/types/schedule.types";
 import { cn } from "@/lib/utils";
+import { IndividualSchedules } from "./IndividualSchedules";
 
 const BATCHES: BatchType[] = ["morning", "noon", "evening"];
 const HOURS = Array.from({ length: 12 }, (_, i) => i + 1);
@@ -70,7 +71,7 @@ export function AdminSchedule() {
           <div role="tablist" aria-label="Batch" className="flex gap-1 rounded-[11px] bg-line-2 p-1">
             {BATCHES.map((b) => (
               <button key={b} role="tab" aria-selected={batch === b} onClick={() => switchBatch(b)} disabled={w.isPending}
-                className={cn("rounded-lg px-3 py-1.5 text-sm font-semibold transition", batch === b ? "bg-surface text-brand-ink shadow-sm" : "text-ink-2 hover:text-ink")}>
+                className={cn("rounded-lg px-3 py-1.5 text-sm font-semibold transition pointer-coarse:min-h-11", batch === b ? "bg-surface text-brand-ink shadow-sm" : "text-ink-2 hover:text-ink")}>
                 {BATCH_LABELS[b]}
               </button>
             ))}
@@ -108,6 +109,8 @@ export function AdminSchedule() {
           </ul>
         )}
       </Panel>
+
+      {NEW_FEATURES_ENABLED && <IndividualSchedules />}
 
       {NEW_FEATURES_ENABLED && (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-2">
