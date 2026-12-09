@@ -370,7 +370,7 @@ function PaymentForm({ ctx, onSaved, onCancel, onChangeStudent }: { ctx: ManualP
 
 type Loaded = { target: string; ctx?: ManualPaymentContext; error?: string };
 
-function RecordPaymentBody({ fixedTarget, onClose, onSaved }: { fixedTarget: string | null; onClose: () => void; onSaved: (r: ManualPaymentReceipt) => void }) {
+export function RecordPaymentBody({ fixedTarget, onClose, onSaved }: { fixedTarget: string | null; onClose: () => void; onSaved: (r: ManualPaymentReceipt) => void }) {
   const [picked, setPicked] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const target = fixedTarget || picked;

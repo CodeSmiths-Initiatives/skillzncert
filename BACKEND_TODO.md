@@ -168,6 +168,49 @@ with `strapiWriteToken()`: `mark-paid.actions.ts`, `create-payment.actions.ts`,
 - Token permissions: as Module 5/7 (`enrollment` find/update, `payment` find/create,
   `payment-due` find/create/update, `audit-log` create).
 
+### Add enrollee and edit profile (Module 8b)
+Enrollees → **Add enrollee**, and the enrollee modal's **Profile** tab (Edit profile) and
+**Payment** tab (record payment). Actions: `actions/enrollment/admin-enrollee.actions.ts`
+(`requireAdmin()`); same fields and rules as the application form
+(`lib/application/admin-enrollee.ts`, `features/application/steps.tsx`).
+
+**How adding works (no Strapi change needed today):** the enrollment `create` controller only
+accepts a logged-in student (it attaches `ctx.state.user`), so an API token can't create an
+enrollment for someone else. The action therefore:
+1. creates the account with `POST /api/auth/local/register` (username from the name + 4 digits,
+   a random password nobody sees or stores);
+2. submits the application with the new student's own session, exactly like applying
+   themselves (uploads + `POST /api/enrollments`; Strapi also sends its usual "enrollment
+   submitted" email);
+3. calls `POST /api/auth/forgot-password` so the student gets a link to set a password, and
+   writes an audit entry ("Added by <admin>: …").
+If the email can't be sent the account and enrollment are kept and the admin sees "Account
+created, but the email couldn't be sent. Ask the student to use Forgot password on the login
+page." (logged, audit severity warning).
+
+**Strapi requirements:**
+- **Live Strapi email must work** (the email plugin / SMTP used by forgot-password). Check the
+  reset-password email template links to the site's reset page (`/forgetPassword/otp`).
+- Public **register** must stay enabled, and **email confirmation must be off** (if Strapi asks
+  new accounts to confirm their email, register returns no session and the application can't be
+  added; the admin sees a readable message).
+- Strapi rate-limits `/auth/*` per IP; adding many students within a minute can hit it (the admin
+  sees "wait a minute and try again").
+- Token permissions (`STRAPI_API_TOKEN`), in addition to the payment ones:
+  `users-permissions` → **user.find** (to check an email isn't already registered before
+  creating the account; without it the register response is used),
+  `enrollment` → **update**, `upload` → **upload** (edit profile replaces passport / ID / letter).
+- Optional, for office registrations: **make `passport`, `schoolIdCard` and `numberForData`
+  optional** on `enrollment` (some walk-in students won't have them to hand). Until then the add
+  form requires them, same rules as the application form (photos compressed in the browser).
+- Cleaner long-term: a custom admin route (e.g. `POST /api/enrollments/admin-create` with an
+  Admin-role policy) that creates the user and the enrollment in one transaction, instead of
+  signing up and applying on the student's behalf.
+
+**Editing:** `PUT /api/enrollments/:documentId` with the server token; the login email is read-only
+(it's the student's sign-in). Changes show in the student's portal on their next page load.
+Audit: `enrollment_updated` listing the changed field names (never the values).
+
 ### Known performance issue: `AdminPaymentsSection` loads everything
 The admin Payments page (`features/admin/payments/useAdminPayments.ts`, logic kept from the
 old `AdminPaymentsSection`) loads **all** payments, all dues and the first 100 enrollees and
