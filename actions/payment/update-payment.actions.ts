@@ -1,5 +1,6 @@
 "use server";
 
+import { strapiWriteToken } from "@/lib/payments/strapi-token";
 import { requireAdmin } from "@/lib/auth/guards";
 import { cookies } from "next/headers";
 import { updatePayment, deletePayment } from "@/lib/services/payment.service";
@@ -23,7 +24,7 @@ export async function updatePaymentAction(
       return { success: false, message: "Payment document ID is required" };
     }
 
-    const result = await updatePayment(documentId, paymentData, token);
+    const result = await updatePayment(documentId, paymentData, strapiWriteToken(guard.token));
 
     return {
       success: true,
@@ -54,7 +55,7 @@ export async function deletePaymentAction(documentId: string) {
       return { success: false, message: "Payment document ID is required" };
     }
 
-    await deletePayment(documentId, token);
+    await deletePayment(documentId, strapiWriteToken(guard.token));
 
     return {
       success: true,

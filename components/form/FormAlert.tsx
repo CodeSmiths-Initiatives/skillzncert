@@ -9,7 +9,7 @@ export function FormAlert({ tone = "error", children }: { tone?: "error" | "succ
       role={tone === "error" ? "alert" : "status"}
       className={cn(
         "flex items-start gap-2.5 rounded-xl px-3.5 py-3 text-[13px] font-medium",
-        tone === "error" ? "bg-accent-red-soft text-accent-red" : "bg-brand-soft text-brand-dark"
+        tone === "error" ? "bg-accent-red-soft text-accent-red" : "bg-brand-soft text-brand-ink"
       )}
     >
       <Icon aria-hidden className="mt-px size-4 shrink-0" />

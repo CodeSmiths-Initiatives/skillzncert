@@ -137,16 +137,36 @@ Create a Strapi role "Admin" for staff accounts with the find/update permissions
 restrict Authenticated to own records, and change `isAdmin()` (`lib/auth/roles.ts`) to
 `role.type === "admin"` (the verified `/users/me?populate=role` response already has it).
 
-### Kept for a future manual-payments screen (no UI yet)
-These admin-only server actions have no page today but are kept on purpose, for recording
-cash / bank-transfer payments by hand later. All check `requireAdmin()` (verified identity):
-- `actions/enrollment/mark-paid.actions.ts` — `markEnrollmentPaidAction` (mark paid + batch)
-- `actions/payment/create-payment.actions.ts` — `createPaymentAction` (+ audit log)
-- `actions/payment/update-payment.actions.ts` — `updatePaymentAction`, `deletePaymentAction`
-- `actions/payment/payment-dues.actions.ts` — `createPaymentDueAction`, `createPaymentDuesBatchAction`,
-  `updatePaymentDueAction`, `markPaymentDueAsPaidAction`, `deletePaymentDueAction`
-When the screen is built, have these use `strapiWriteToken()` (server token) like the
-verified checkout, and write an audit entry for every manual change.
+### Manual payments (Module 8a): the kept actions now have a screen
+Payments → **Record payment** (`features/admin/payments/RecordPayment.tsx`) records cash, bank
+transfer, POS and cheque payments through `actions/payment/manual-payment.actions.ts`
+(`requireAdmin()`, `strapiWriteToken()`, same plan amounts and order as the online checkout,
+₦2,000 fee per instalment covered — `MANUAL_FEE_PER_INSTALMENT_KOBO` in
+`lib/payments/manual-payment.ts`). References look like `SNC-CASH-20261208-7K2QX9` (never
+Paystack's `TRAN…`) and are checked unused before saving. Every manual payment writes an audit
+entry: "Recorded by <admin>: <method>, <reference> …" with the method's own reference, the note
+and the date received in `metadata`.
+
+The older single-purpose admin actions are kept and now also check `requireAdmin()` and write
+with `strapiWriteToken()`: `mark-paid.actions.ts`, `create-payment.actions.ts`,
+`update-payment.actions.ts`, and the admin writes in `payment-dues.actions.ts`.
+
+**Strapi changes that make it complete:**
+- `payment`: add `channelReference` (string, ≤40: teller no. / transfer reference / POS ID /
+  cheque no.), `note` (string, ≤120) and `recordedBy` (relation to user, or the admin's id as
+  integer). Until they exist these live only in the audit log, so the receipt can't show them.
+  Then send them from `recordManualPaymentAction` (step b).
+- `payment.paymentMode`: today a free string (`Online`, `Cash`, `Bank transfer`, `POS`,
+  `Cheque`). Optionally make it an enumeration of exactly those.
+- **`STRAPI_API_TOKEN` is required.** Without it the Record payment button shows "Manual
+  payments aren't available yet…" and the actions refuse: manual payments never write with an
+  admin's own login token.
+- `payment.paymentDate` is a `date` field: manual payments send the date received as
+  `YYYY-MM-DD` (Lagos). Online payments still send a full timestamp, which Strapi cuts to a
+  date in the server's timezone; consider sending the Lagos date there too.
+- `payment.reference` unique (item 1 above) also protects manual references.
+- Token permissions: as Module 5/7 (`enrollment` find/update, `payment` find/create,
+  `payment-due` find/create/update, `audit-log` create).
 
 ### Known performance issue: `AdminPaymentsSection` loads everything
 The admin Payments page (`features/admin/payments/useAdminPayments.ts`, logic kept from the

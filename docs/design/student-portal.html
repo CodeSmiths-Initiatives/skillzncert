@@ -16,7 +16,7 @@
   /* Auth panel photo (embedded). To use a file instead: --auth-photo:url('students.jpg'); */
   /* Landing hero photo (classroom) */
   --hero-photo:url('/static/images/hero-photo.jpg');
-  --auth-photo:url('/static/images/auth-photo.jpg');
+  --auth-photo:url('/static/images/hero-photo.jpg');
 }
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;-webkit-font-smoothing:antialiased}
@@ -542,6 +542,15 @@ svg{flex-shrink:0}
 .dhead h2{font-size:24px;letter-spacing:-.6px}
 .dhead p{color:var(--ink-3);font-size:13.5px;margin-top:3px}
 .dcard{padding:22px}
+.sem-fee{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;margin-bottom:10px;font-size:13px;font-weight:600}.sem-fee svg{flex:none}.sem-fee span{flex:1}.sem-fee.ok{background:var(--green-soft);color:var(--green-d)}.sem-fee.warn{background:#fff7ed;color:#b45309}.sem-fee.bad{background:#fdecec;color:#c81e1e}.sem-fee button{border:0;border-radius:9px;background:currentColor;padding:7px 12px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}.sem-fee button{background:#fff;color:inherit;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.inst-sem{margin-left:8px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;background:var(--line-2);color:var(--ink-2);vertical-align:1px}
+.iv-note{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:14px;background:#f3effc;color:#6d28d9;margin-bottom:18px}.iv-note svg{flex:none;margin-top:2px}.iv-note b{display:block;color:var(--ink);font-size:14px}.iv-note small{font-size:12.5px;color:var(--ink-2)}
+.sem-card .sem-top{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:4px 0 16px}.sem-top small{display:block;font-size:12px;color:var(--ink-3);font-weight:600}.sem-top b{font-size:24px;font-weight:800;letter-spacing:-.4px}.sem-top b span{font-size:14px;font-weight:600;color:var(--ink-3);letter-spacing:0}.sem-since{font-size:12px;font-weight:600;color:var(--green-d);background:var(--green-soft);padding:4px 10px;border-radius:20px}
+.sem-steps{display:flex;justify-content:space-between;position:relative;margin:0 2px 16px}.sem-steps:before{content:"";position:absolute;left:14px;right:14px;top:14px;height:2px;background:var(--line)}
+.sem-steps div{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px}.sem-steps i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:12.5px;background:var(--surface,#fff);border:2px solid var(--line);color:var(--ink-3)}.sem-steps small{font-size:11.5px;color:var(--ink-3);font-weight:600}
+.sem-steps .d i{background:var(--green);border-color:var(--green);color:#fff}.sem-steps .c i{background:var(--green-d);border-color:var(--green-d);color:#fff;box-shadow:0 0 0 5px var(--green-soft)}.sem-steps .c small{color:var(--green-d)}
+.sem-msg{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:var(--line-2);color:var(--ink-2)}.sem-msg svg{flex:none;margin-top:1px}.sem-msg b{display:block;font-size:13.5px;color:var(--ink)}.sem-msg small{font-size:12.5px;color:var(--ink-3)}.sem-msg.wait{background:#fff7ed;color:#c2410c}.sem-msg.ok{background:var(--green-soft);color:var(--green-d)}
+
 .dcard-h{display:flex;align-items:center;gap:10px;margin-bottom:16px}
 .dcard-h h3{font-size:15.5px}
 .dcard-h .right{margin-left:auto}
@@ -1846,7 +1855,7 @@ function renderDD(){if(!S.user)return;const paid=typeof isPaid==="function"&&isP
   const it=(ic,t,sub,fn,end="")=>`<button role="menuitem" onclick="$('#dd').classList.remove('show');${fn}">${ic}<span class="dt">${t}${sub?`<small>${sub}</small>`:""}</span>${end}</button>`;
   const EDIT='<path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/>',CARD='<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2"/><path d="M14 10h4M14 14h3"/>',KEY='<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/>',OUT='<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',RST='<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>';
   $("#dd").innerHTML=`<div class="dd-h"><span class="dd-av" style="${ph?`background-image:url('${ph}');color:transparent`:""}">${esc(initials(nm))}</span><div><b>${esc(nm)}</b><small>${esc(S.user.email)}</small>
-    <div class="dd-tags">${paid?`<span class="ok">● Enrolled</span><span>${sid}</span>`:`<span>${maxStep()>=4?"Ready to pay":"Application in progress"}</span>`}${d.category?`<span>${esc(d.category)}</span>`:""}</div></div></div>
+    <div class="dd-tags">${paid?`<span class="ok">● Enrolled</span>${semCfg().show?`<span>${(r=>r.status==="completed"?"Graduate":"Semester "+r.sem)(mySem())}</span>`:""}<span>${sid}</span>`:`<span>${maxStep()>=4?"Ready to pay":"Application in progress"}</span>`}${d.category?`<span>${esc(d.category)}</span>`:""}</div></div></div>
    ${paid?`<div class="dd-sec"><div class="dd-lbl">My account</div>
      ${it(I("profile"),"My profile","Personal details & documents","dgo('profile')")}
      ${it(I("payments"),"Payments",pp.next?`Next due ${fmtDate(pp.next.due)}`:"Fully paid","dgo('payments')",due?'<span class="bd">Due</span>':"")}
@@ -2071,7 +2080,7 @@ const fmtD=d=>new Date(d).toLocaleDateString("en-GB",{weekday:"short",day:"numer
 const to12h=t=>{let[h,m]=t.split(":").map(Number);return`${(h%12)||12}:${String(m).padStart(2,"0")} ${h<12?"AM":"PM"}`};
 
 function ensureDash(){const P=S.payment;
-  if(!S.start){const d=new Date(P.date);d.setDate(d.getDate()+7);while(d.getDay()!==1)d.setDate(d.getDate()+1);d.setHours(0,0,0,0);S.start=d.toISOString()}
+  if(S.start&&isNaN(new Date(S.start)))S.start=null;if(!S.start){let d=new Date(P.date);if(isNaN(d))d=new Date();d.setDate(d.getDate()+7);for(let g=0;g<7&&d.getDay()!==1;g++)d.setDate(d.getDate()+1);d.setHours(0,0,0,0);S.start=d.toISOString()}
   if(!S.lessons)S.lessons={};if(S.instPaid==null)S.instPaid=1;if(!S.tickets)S.tickets=[];
   if(!S.history)S.history=[{ref:P.ref,date:P.date,amount:P.total,label:P.parts>1?`Instalment 1 of ${P.parts}`:"Full payment"}];
   save()}
@@ -2081,12 +2090,21 @@ const totalLessons=()=>COURSES.reduce((a,c)=>a+c.lessons.length,0);
 const doneAll=()=>COURSES.reduce((a,c)=>a+lessonsDone(c),0);
 const pct=()=>Math.round(doneAll()/totalLessons()*100);
 function nextLesson(){for(const c of COURSES)for(let i=0;i<c.lessons.length;i++)if(!S.lessons[c.id+"-"+i])return{c,i};return null}
-function sessions(){const out=[];if(!S.batch||!started())return out;const[eh,em]=BATCHES[S.batch][1].split(":").map(Number),now=new Date();
-  for(let d=new Date(S.start);d<=now;d.setDate(d.getDate()+1)){if(d.getDay()===0)continue;const end=new Date(d);end.setHours(eh,em,0,0);if(end>now)break;
+/* ---- Individual class schedule set by admissions (overrides the batch timetable) ---- */
+function myIndiv(){try{const o=JSON.parse(localStorage.getItem("snc-indiv"))||{},r=S.user&&o[S.user.email];return r&&r.days?r:null}catch(e){return null}}
+function indivOn(d){const r=myIndiv();if(!r)return null;const t=new Date(d);t.setHours(12,0,0,0);if(r.from&&t<new Date(r.from+"T00:00"))return null;if(r.until&&t>new Date(r.until+"T23:59"))return null;return r}
+function dayPlan(d){const r=indivOn(d);if(r){const x=r.days[d.getDay()]||{off:true};return{off:!!x.off,st:x.start,en:x.end,mode:x.mode||null,custom:true}}
+  const b=BATCHES[S.batch];if(!b)return{off:true};return{off:d.getDay()===0,st:b[0],en:b[1],mode:null}}
+function hasSched(){return!!(S.batch||myIndiv())}
+function schedName(){return indivOn(new Date())?"Personal schedule":S.batch||"Personal schedule"}
+function hhmm(d){return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")}
+function indivDaysTxt(r){const order=[1,2,3,4,5,6,0],on=order.filter(d=>!r.days[d].off),N=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];return on.map(d=>N[d]).join(", ")||"No class days"}
+function sessions(){const out=[];if(!hasSched()||!started())return out;const now=new Date();
+  for(let d=new Date(S.start);d<=now;d.setDate(d.getDate()+1)){const pl=dayPlan(d);if(pl.off||!pl.en)continue;const[eh,em]=pl.en.split(":").map(Number);const end=new Date(d);end.setHours(eh,em,0,0);if(end>now)break;
     const k=(d.getFullYear()*372+d.getMonth()*31+d.getDate()+S.user.email.length)%11;out.push({date:new Date(d),present:k!==3})}
   return out}
-function nextClass(){if(!S.batch)return null;const[s,e]=BATCHES[S.batch].map(x=>x.split?x.split(":").map(Number):x);const now=new Date(),base=new Date(Math.max(now,new Date(S.start)));base.setHours(0,0,0,0);
-  for(let i=0;i<14;i++){const c=new Date(base);c.setDate(base.getDate()+i);if(c.getDay()===0)continue;const st=new Date(c);st.setHours(s[0],s[1],0,0);const en=new Date(c);en.setHours(e[0],e[1],0,0);if(en>now)return{start:st,end:en,live:st<=now}}return null}
+function nextClass(){if(!hasSched())return null;const now=new Date(),base=new Date(Math.max(now,+new Date(S.start)||0));base.setHours(0,0,0,0);
+  for(let i=0;i<14;i++){const c=new Date(base);c.setDate(base.getDate()+i);const pl=dayPlan(c);if(pl.off||!pl.st)continue;const s=pl.st.split(":").map(Number),e=pl.en.split(":").map(Number);const st=new Date(c);st.setHours(s[0],s[1],0,0);const en=new Date(c);en.setHours(e[0],e[1],0,0);if(en>now)return{start:st,end:en,live:st<=now}}return null}
 function relDay(d){const t=new Date();t.setHours(0,0,0,0);const x=new Date(d);x.setHours(0,0,0,0);const n=Math.round((x-t)/864e5);return n===0?"Today":n===1?"Tomorrow":fmtD(d)}
 function pay(){const P=S.payment,parts=P.parts||1,total=P.amount*parts,paid=Math.min(S.instPaid,parts)*P.amount,list=[];
   for(let k=0;k<parts;k++)list.push({k,due:addMonths(P.date,k*instGap(parts)),amount:P.amount,paid:k<S.instPaid,h:S.history[k]});
@@ -2104,7 +2122,7 @@ function renderHome(){ensureDash();
   $("#dnavList").innerHTML=GROUPS.map(([g,ks])=>`<div class="sb-lbl">${g}</div>`+ks.filter(k=>LBL[k]).map(k=>`<button class="dn ${k===curDash?"on":""}" onclick="dgo('${k}')"><span class="dni">${di(k,17)}</span><span class="dnl">${LBL[k]}</span>${badge[k]||""}</button>`).join("")).join("");
   const nc=nextClass();
   const cd=nc?(()=>{if(nc.live)return"In progress now";const m=Math.round((nc.start-new Date())/6e4);return m<60?`Starts in ${m} min`:m<1440?`Starts in ${Math.floor(m/60)}h ${m%60}m`:`Starts ${relDay(nc.start).toLowerCase()==="tomorrow"?"tomorrow":fmtD(nc.start)}`})():"";
-  $("#dnavNext").innerHTML=nc?`<div class="nx-top"><span class="nx-ic">${bIcon(S.batch,18)}</span><div><small>${nc.live?"Live now":"Next class"}</small><b>${relDay(nc.start)} · ${to12h(BATCHES[S.batch][0])}</b></div></div><div class="nx-cd ${nc.live?"live":""}"><i></i>${cd}</div><button onclick="${nc.live?"toast('Opening your live class')":"dgo('schedule')"}">${nc.live?"Join class":"View schedule"} →</button>`:`<div class="nx-top"><span class="nx-ic">🗓️</span><div><small>Class time</small><b>Not chosen yet</b></div></div><button onclick="dgo('schedule')">Choose your batch →</button>`;
+  $("#dnavNext").innerHTML=nc?`<div class="nx-top"><span class="nx-ic">${bIcon(S.batch,18)}</span><div><small>${nc.live?"Live now":"Next class"}</small><b>${relDay(nc.start)} · ${to12h(hhmm(nc.start))}</b></div></div><div class="nx-cd ${nc.live?"live":""}"><i></i>${cd}</div><button onclick="${nc.live?"toast('Opening your live class')":"dgo('schedule')"}">${nc.live?"Join class":"View schedule"} →</button>`:`<div class="nx-top"><span class="nx-ic">🗓️</span><div><small>Class time</small><b>Not chosen yet</b></div></div><button onclick="dgo('schedule')">Choose your batch →</button>`;
   $("#dmain").innerHTML=({overview:vOverview,announce:vAnnounce,schedule:vSchedule,payments:vPayments,history:vHistory,data:vData,profile:vProfile,support:vSupport,refer:vRefer}[curDash]||vOverview)();
   renderSide();$("#dmain").style.animation="none";$("#dmain").offsetHeight;$("#dmain").style.animation="";
 }
@@ -2133,6 +2151,42 @@ function vAnnounce(){const list=annFor(),rd=S.annRead||{},n=list.filter(a=>!rd[a
     <h3>${esc(a.title)}</h3><p>${esc(a.body).replace(/\n/g,"<br>")}</p><small>From ${esc(a.by||"Admissions")} · For ${esc(AUD(a))}</small></div></article>`).join(""):`<div class="card empty" style="padding:40px">${di("announce",26)}<br>${annF==="unread"?"No unread announcements.":"No announcements yet."}</div>`}</div>`}
 function annRead(id){S.annRead=S.annRead||{};if(S.annRead[id])return;S.annRead[id]=new Date().toISOString();save();renderHome()}
 function annReadAll(){S.annRead=S.annRead||{};annFor().forEach(a=>S.annRead[a.id]=S.annRead[a.id]||new Date().toISOString());save();renderHome();toast("All announcements marked as read")}
+/* ---------- Semesters (shared by admin console and student portal) ---------- */
+const SEM_N=4;
+function semYmd(d){d=new Date(d);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function semFmt(d,o){return new Date(d).toLocaleDateString("en-GB",o||{day:"numeric",month:"short",year:"numeric"})}
+function semDefSession(y){const D=(yy,m,dd)=>semYmd(new Date(yy,m,dd));return[{start:D(y,5,1),end:D(y,7,31)},{start:D(y,8,1),end:D(y,10,30)},{start:D(y,11,1),end:D(y+1,2,0)},{start:D(y+1,2,1),end:D(y+1,4,31)}]}
+function semLoad(){let o=null;try{o=JSON.parse(localStorage.getItem("snc-sessions"))}catch(e){}
+  if(!o||!o.list||!Object.keys(o.list).length)o={current:"2026/2027",list:{"2026/2027":semDefSession(2026)}};if(!o.list[o.current])o.current=Object.keys(o.list).sort()[0];return o}
+function semSaveSessions(o){try{localStorage.setItem("snc-sessions",JSON.stringify(o))}catch(e){}}
+function semDay(s,end){const d=new Date(s+"T00:00");if(end)d.setHours(23,59,59);return d}
+function semCalendar(){const o=semLoad();return Object.keys(o.list).sort().flatMap(k=>o.list[k].map((x,i)=>({session:k,n:i+1,start:semDay(x.start),end:semDay(x.end,1)})))}
+/* where the academic calendar is today: the running semester, or the gap between two */
+function semNow(){const o=semLoad(),now=new Date(),cal=semCalendar(),cur=cal.find(x=>x.start<=now&&now<=x.end);
+  if(cur)return{state:"running",session:cur.session,n:cur.n,s:cur,current:o.current};
+  const next=cal.find(x=>x.start>now),prev=cal.filter(x=>x.end<now).pop();
+  return{state:next?(prev?"break":"upcoming"):"ended",session:(next||prev||{}).session||o.current,n:(next||prev||{}).n||1,s:next||prev,next,prev,current:o.current}}
+function semSessionAt(d){const c=semCalendar(),t=new Date(d),x=c.find(s=>s.start<=t&&t<=s.end)||c.find(s=>s.start>t)||c[c.length-1];return x?x.session:semLoad().current}
+function semMap(){try{return JSON.parse(localStorage.getItem("snc-sem"))||{}}catch(e){return{}}}
+function semSaveMap(m){try{localStorage.setItem("snc-sem",JSON.stringify(m))}catch(e){}}
+/* a student's record; students with no saved record start in Semester 1 from their enrolment date */
+function semRec(em,enrolled,seed){const m=semMap();if(m[em]&&!isNaN(new Date(m[em].since)))return m[em];if(seed)return seed;let d=new Date(enrolled||Date.now());if(isNaN(d))d=new Date();return{sem:1,status:"active",since:d.toISOString(),session:semSessionAt(d),hist:[]}}
+/* semesters that have ended since the student was last moved: they are due for promotion */
+function semCfg(){let c={};try{c=JSON.parse(localStorage.getItem("snc-sem-cfg"))||{}}catch(e){}return Object.assign({len:3,grace:0,hold:true,note:false,show:true,notify:true},c)}
+function semEndsSince(since,grace){const t=new Date(since),now=new Date(),g=(grace||0)*864e5;return semCalendar().filter(x=>x.end>t&&x.end.getTime()+g<=now)}
+function semDue(r){return r.status!=="completed"&&semEndsSince(r.since,semCfg().grace).length>0}
+function semLabel(r){return r.status==="completed"?"Completed":"Semester "+r.sem}
+function semNeed(s,parts){return Math.min(parts,Math.ceil(Math.min(s,SEM_N)*parts/SEM_N))}
+function semCovers(k,parts){const a=Math.floor((k-1)*SEM_N/parts)+1,b=Math.floor(k*SEM_N/parts);return parts===1?"All four semesters":a===b?`Semester ${a}`:`Semesters ${a}–${b}`}
+function mySemFees(r){const P=S.payment,parts=P.parts||1,paid=Math.min(parts,S.instPaid||1),cur=r.status==="completed"?SEM_N:r.sem;return{parts,paid,cur,owesNow:paid<semNeed(cur,parts),cleared:cur>=SEM_N?paid>=parts:paid>=semNeed(cur+1,parts),next:paid+1}}
+function mySem(){return semRec(S.user.email,S.payment&&S.payment.date)}
+function semCard(){const r=mySem();semLast=r.status+r.sem;const N=semNow(),done=r.status==="completed",due=semDue(r),last=(r.hist||[]).slice(-1)[0];
+  const msg=done?`<div class="sem-msg ok">${di("check",16)}<div><b>Programme completed${r.completedAt?" on "+fmtDate(r.completedAt):""}</b><small>Congratulations! You finished all four semesters.</small></div></div>`
+   :due?`<div class="sem-msg wait">${di("clock",16)}<div><b>Semester ${r.sem} has ended</b><small>The admissions office will promote you to ${r.sem>=SEM_N?"programme completion":"Semester "+(r.sem+1)} shortly. Nothing to do on your side.</small></div></div>`
+   :`<div class="sem-msg">${di("schedule",16)}<div><b>${N.state==="running"?`Current semester ends ${fmtDate(N.s.end)}`:N.next?`Next semester starts ${fmtDate(N.next.start)}`:"Session dates coming soon"}</b><small>At the end of each semester, the admissions office promotes you to the next one.</small></div></div>`;
+  return`<div class="card dcard sem-card"><div class="dcard-h"><h3>Academic progress</h3><span class="right pill ${due?"r":"g"}">${esc(r.session||N.session)} session</span></div>
+   <div class="sem-top"><div><small>${done?"Status":"Current semester"}</small><b>${done?"Programme complete":`Semester ${r.sem}`}${done?"":`<span> of ${SEM_N}</span>`}</b></div>${last&&last.to!=="done"&&last.kind!=="set"&&!done?`<span class="sem-since">Promoted ${fmtDate(last.date)}</span>`:""}</div>
+   <div class="sem-steps">${Array.from({length:SEM_N},(_,i)=>{const c=done||i<r.sem-1?"d":i===r.sem-1?"c":"";return`<div class="${c}"><i>${c==="d"?di("check",13):i+1}</i><small>Sem ${i+1}</small></div>`}).join("")}<div class="${done?"d":""}"><i>🎓</i><small>Finish</small></div></div>${done?"":(f=>`<div class="sem-fee ${f.owesNow?"bad":f.cleared?"ok":"warn"}">${di(f.cleared&&!f.owesNow?"check":"card",15)}<span>${f.paid>=f.parts?"Your plan is fully paid. All semesters are covered.":f.owesNow?`Instalment ${f.next} is unpaid. It covers your current semester.`:f.cleared?`Semester ${Math.min(r.sem+1,SEM_N)} is paid for.`:`Pay instalment ${f.next} of ${f.parts} before you can move to Semester ${r.sem+1}.`}</span>${!f.cleared||f.owesNow?`<button onclick="dgo('payments')">Pay now</button>`:""}</div>`)(mySemFees(r))}${msg}</div>`}
 function vOverview(){const d=S.data,first=esc(d.first||S.user.name),pp=pay(),nc=nextClass(),ss=sessions(),pres=ss.filter(x=>x.present).length,att=ss.length?Math.round(pres/ss.length*100):null;
   const h=new Date().getHours(),greet=h<12?"Good morning":h<17?"Good afternoon":"Good evening";
   const days=[];const mon=new Date();mon.setHours(0,0,0,0);mon.setDate(mon.getDate()-((mon.getDay()+6)%7));
@@ -2141,24 +2195,25 @@ function vOverview(){const d=S.data,first=esc(d.first||S.user.name),pp=pay(),nc=
   const wk=active?Math.floor((new Date()-st)/(7*864e5))+1:0;
   const upcoming=[];
   if(!started())upcoming.push(["g","schedule","Training starts",fmtDate(S.start),relDay(S.start)]);
-  if(nc)upcoming.push(["g","clock",`${S.batch} class`,`${to12h(BATCHES[S.batch][0])} – ${to12h(BATCHES[S.batch][1])}`,relDay(nc.start)]);
+  if(nc)upcoming.push(["g","clock",`${schedName()==="Personal schedule"?"Your class":S.batch+" class"}`,`${to12h(hhmm(nc.start))} – ${to12h(hhmm(nc.end))}`,relDay(nc.start)]);
   else upcoming.push(["r","schedule","Choose your class time","Pick Morning, Noon or Evening","Action needed"]);
   if(pp.next)upcoming.push(["r","payments",`Instalment ${pp.next.k+1} of ${pp.parts}`,ngn(pp.next.amount+FEE),fmtD(pp.next.due)]);
   upcoming.push(["n","data","Free data renewal",esc(d.network||"Your network"),active?fmtD(addMonths(st,month)):"From "+fmtD(st)]);
   const ringV=att===null?0:att,ringC=att!==null&&att<75?"var(--red)":"var(--green)";
   const row=(k,v)=>`<div class="li"><div><small>${k}</small><b>${v}</b></div></div>`;
   return `
-  ${head("Dashboard Overview",`${started()?`Week ${wk} of your training`:`Training starts ${fmtDate(S.start)}`} · ${esc(S.data.mode||"Online")} class · ${esc(S.payment.plan)} · ${esc(S.payment.cat)}${S.batch?" · "+S.batch:""}`,
+  ${head("Dashboard Overview",`${semCfg().show?(r=>(r.status==="completed"?"Programme complete":`Semester ${r.sem} of ${SEM_N}`)+" · ")(mySem()):""}${started()?`Week ${wk} of your training`:`Training starts ${fmtDate(S.start)}`} · ${esc(S.data.mode||"Online")} class · ${esc(S.payment.plan)} · ${esc(S.payment.cat)}${S.batch?" · "+S.batch:""}`,
     `${nc&&nc.live?`<button class="btn btn-ghost" onclick="toast('Opening your live class (link from your instructor)')">Join live class</button>`:`<button class="btn btn-ghost" onclick="dgo('schedule')">${di("schedule",16)}${S.batch?"View schedule":"Choose class time"}</button>`}
      ${pp.next?`<button class="btn btn-red" onclick="dgo('payments')">${di("payments",16)}Pay instalment</button>`:`<button class="btn btn-primary" onclick="printReceipt(0)">${di("print",16)}Receipt</button>`}`,"overview")}${attnBar()}
   <div class="astats">
     ${astat("Attendance",att===null?"—":att+"%","check",att!==null&&att<75?"r":"g",ss.length?`<span class="trend ${att<75?"dn":"up"}">${pres} of ${ss.length}</span> classes attended`:"Starts with your first class",att,"dgo('schedule')")}
-    ${astat("Next class",nc?relDay(nc.start):"—","clock","g",nc?`${to12h(BATCHES[S.batch][0])} · ${S.batch}`:'<span class="trend dn">Choose a batch</span>',null,"dgo('schedule')")}
+    ${astat("Next class",nc?relDay(nc.start):"—","clock","g",nc?`${to12h(hhmm(nc.start))} · ${schedName()}`:'<span class="trend dn">Choose a batch</span>',null,"dgo('schedule')")}
     ${astat(pp.next?"Balance":"Payment",pp.next?ngn(pp.balance):"Fully paid","payments",pp.next?"r":"g",pp.next?`<span class="trend dn">Due ${fmtD(pp.next.due)}</span>`:`<span class="trend up">${ngn(pp.total)}</span> paid`,pp.paid/pp.total*100,"dgo('payments')")}
     ${astat("Free data",active?`Month ${month}`:"Pending","data","g",active?`of 12 · ${esc(d.network||"")}`:"Starts "+fmtD(st),active?month/12*100:0,"dgo('data')")}
   </div>
 
   <div class="d2"><div class="dcol">
+    ${semCfg().show?semCard():""}
     <div class="card dcard"><div class="dcard-h"><h3>My enrolment</h3><a class="right" onclick="dgo('profile')">Profile →</a></div>
       <div class="pgrid">
         <div><small>Category</small><span>${esc(d.category)||"—"}</span></div>
@@ -2167,45 +2222,47 @@ function vOverview(){const d=S.data,first=esc(d.first||S.user.name),pp=pay(),nc=
         <div><small>Batch</small><span>${S.batch||'<a onclick="dgo(\'schedule\')">Choose now</a>'}</span></div>
         <div><small>Training starts</small><span>${fmtDate(S.start)}</span></div>
         <div><small>Payment</small><span>${pp.next?`${Math.min(S.instPaid,pp.parts)} of ${pp.parts} instalments paid`:"Fully paid"}</span></div>
+        ${semCfg().show?`<div><small>Semester</small><span>${(r=>r.status==="completed"?"Programme complete":`Semester ${r.sem} of ${SEM_N}`)(mySem())}</span></div>`:""}
         <div><small>Enrolled</small><span>${fmtDate(S.payment.date)}</span></div>
       </div>
     </div>
     <div class="card dcard"><div class="dcard-h"><h3>This week</h3><span class="right pill ${S.batch?"g":"r"}">${S.batch?`<span style="display:inline-flex;align-items:center;gap:5px">${bIcon(S.batch,13)}${S.batch}</span>`:"No batch yet"}</span></div>
-      <div class="week">${days.map(x=>{const off=x.getDay()===0,before=x<new Date(new Date(S.start).setHours(0,0,0,0));return`<div class="wd ${+x===+t0?"today":""} ${off?"off":""} ${x<t0?"past":""}"><small>${DNAMES[x.getDay()].slice(0,3)}</small><b>${x.getDate()}</b><span>${off?"Off":!S.batch?"—":before?"—":to12h(BATCHES[S.batch][0]).replace(":00","")}</span></div>`}).join("")}</div>
+      <div class="week">${days.map(x=>{const pl=hasSched()?dayPlan(x):{off:x.getDay()===0},off=pl.off,before=x<new Date(new Date(S.start).setHours(0,0,0,0));return`<div class="wd ${+x===+t0?"today":""} ${off?"off":""} ${x<t0?"past":""}"><small>${DNAMES[x.getDay()].slice(0,3)}</small><b>${x.getDate()}</b><span>${off?"Off":!hasSched()?"—":before?"—":to12h(pl.st).replace(":00","")}</span></div>`}).join("")}</div>
     </div>
   </div><div class="dcol">
     <div class="card dcard"><div class="dcard-h"><h3>Upcoming</h3></div><div class="list">${upcoming.map(([c,i,b,s2,e])=>`<div class="li"><span class="lic ${c==="g"?"":c}">${di(i,17)}</span><div><b>${b}</b><small>${s2}</small></div><span class="end pill ${c==="r"?"r":"n"}">${e}</span></div>`).join("")}</div></div>
   </div></div>`}
 
 /* ---- Schedule ---- */
-function dayMode(d){const m=S.data.mode||"Online";if(m!=="Hybrid")return m;let hp={};try{hp=JSON.parse(localStorage.getItem("snc-hybrid"))||{}}catch(e){}
+function dayMode(d){const pl=dayPlan(d);if(pl.custom&&pl.mode)return pl.mode;const m=S.data.mode||"Online";if(m!=="Hybrid")return m;let hp={};try{hp=JSON.parse(localStorage.getItem("snc-hybrid"))||{}}catch(e){}
   const v=hp[S.batch]&&hp[S.batch][d.getDay()];return v||([1,3,5].includes(d.getDay())?"Physical":"Online")}
 const MIC={Online:"💻",Physical:"🏫",Hybrid:"🔀",Both:"🔀"};
 const MLBL=m=>m==="Both"?"Physical + online":m;
-function vSchedule(){const nc=nextClass(),ss=sessions(),pres=ss.filter(x=>x.present).length,att=ss.length?Math.round(pres/ss.length*100):null;
-  if(!S.batch)return head("Class schedule","Choose the class time that suits you. You can request a change later.")+`
+function vSchedule(){const nc=nextClass(),ss=sessions(),pres=ss.filter(x=>x.present).length,att=ss.length?Math.round(pres/ss.length*100):null,IVR=indivOn(new Date())||myIndiv();
+  if(!hasSched())return head("Class schedule","Choose the class time that suits you. You can request a change later.")+`
     <div class="card dcard"><div class="dcard-h"><h3>Choose your batch</h3></div><div class="pick3">${Object.entries(BATCHES).map(([n,[s,e,ic]])=>`<button class="${S.data.ptime===n?"pref":""}" onclick="setBatch('${n}')"><span class="bico">${bIcon(n)}</span>${S.data.ptime===n?'<em class="pref-tag">Your preference</em>':""}<b>${n}</b><small>${to12h(s)} – ${to12h(e)} · Mon–Sat</small></button>`).join("")}</div></div>`;
-  const[st,en,ic]=BATCHES[S.batch],start=new Date(S.start),now=new Date(),t0=new Date();t0.setHours(0,0,0,0);
+  const tp=dayPlan(nc?nc.start:new Date()),[st,en,ic]=IVR?[tp.st||"09:00",tp.en||"12:00","🗓️"]:BATCHES[S.batch],start=new Date(S.start),now=new Date(),t0=new Date();t0.setHours(0,0,0,0);
   const wk=now>=start?Math.floor((now-start)/(7*864e5))+1:0,totalWk=52;
   const cd=nc?(nc.live?"Live now":(()=>{const m=Math.round((nc.start-now)/6e4);return m<60?`in ${m} min`:m<1440?`in ${Math.floor(m/60)}h ${m%60}m`:relDay(nc.start)})()):"—";
   const key=d=>d.getFullYear()+"-"+d.getMonth()+"-"+d.getDate(),map={};ss.forEach(x=>map[key(x.date)]=x.present);
   const mon=new Date(t0);mon.setDate(t0.getDate()-((t0.getDay()+6)%7));
-  const week=Array.from({length:7},(_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);const k=key(d),off=d.getDay()===0,before=d<new Date(start.getFullYear(),start.getMonth(),start.getDate());
+  const week=Array.from({length:7},(_,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);const pl=dayPlan(d),k=key(d),off=pl.off,before=d<new Date(start.getFullYear(),start.getMonth(),start.getDate());
     let stt=off?"off":before?"pre":k in map?(map[k]?"ok":"miss"):(+d===+t0?(nc&&nc.live?"live":"today"):d<t0?"pre":"up");
     const lbl={off:"Day off",pre:"Not started",ok:"Attended",miss:"Missed",live:"Live now",today:"Today",up:"Upcoming"}[stt];
-    return`<div class="wk ${stt} ${+d===+t0?"is-today":""}"><div class="wk-h"><small>${DNAMES[d.getDay()].slice(0,3)}</small><b>${d.getDate()}</b></div>${off?`<div class="wk-blk off">Rest day</div>`:`<div class="wk-blk"><b>${to12h(st)}</b><small>to ${to12h(en)}</small></div><span class="wk-mode ${dayMode(d).toLowerCase()}" title="${dayMode(d)==="Both"?"Attend at the centre or online":""}">${MIC[dayMode(d)]} ${MLBL(dayMode(d))}</span>`}<span class="wk-st">${lbl}</span></div>`}).join("");
+    return`<div class="wk ${stt} ${+d===+t0?"is-today":""}"><div class="wk-h"><small>${DNAMES[d.getDay()].slice(0,3)}</small><b>${d.getDate()}</b></div>${off?`<div class="wk-blk off">Rest day</div>`:`<div class="wk-blk"><b>${to12h(pl.st)}</b><small>to ${to12h(pl.en)}</small></div><span class="wk-mode ${dayMode(d).toLowerCase()}" title="${dayMode(d)==="Both"?"Attend at the centre or online":""}">${MIC[dayMode(d)]} ${MLBL(dayMode(d))}</span>`}<span class="wk-st">${lbl}</span></div>`}).join("");
   const mStart=new Date(t0.getFullYear(),t0.getMonth(),1),days=new Date(t0.getFullYear(),t0.getMonth()+1,0).getDate(),lead=(mStart.getDay()+6)%7;
   let cal='';for(let i=0;i<lead;i++)cal+='<i class="e"></i>';
-  for(let dd=1;dd<=days;dd++){const d=new Date(t0.getFullYear(),t0.getMonth(),dd),k=key(d),c=d.getDay()===0?"off":k in map?(map[k]?"ok":"miss"):(+d===+t0?"today":d>t0&&d>=start?"up":"");cal+=`<i class="${c}" title="${fmtD(d)}">${dd}</i>`}
+  for(let dd=1;dd<=days;dd++){const d=new Date(t0.getFullYear(),t0.getMonth(),dd),k=key(d),c=dayPlan(d).off?"off":k in map?(map[k]?"ok":"miss"):(+d===+t0?"today":d>t0&&d>=start?"up":"");cal+=`<i class="${c}" title="${fmtD(d)}">${dd}</i>`}
   const recent=ss.slice(-5).reverse();
-  return head("Class schedule",`${wk?"Week "+wk+" of "+totalWk+" · ":""}${esc(S.data.mode||"Online")} · ${S.batch} · ${to12h(st)} – ${to12h(en)} · Monday to Saturday since ${fmtDate(S.start)}`,
+  return head("Class schedule",`${wk?"Week "+wk+" of "+totalWk+" · ":""}${esc(S.data.mode||"Online")} · ${IVR?`Personal schedule · ${indivDaysTxt(IVR)}`:`${S.batch} · ${to12h(st)} – ${to12h(en)} · Monday to Saturday`} since ${fmtDate(S.start)}`,
     `<button class="btn btn-ghost" onclick="calModal()">${di("schedule",16)}Add to calendar</button><button class="btn btn-ghost" onclick="changeBatch()">${di("schedule",16)}Request batch change</button>${nc&&nc.live?`<button class="btn btn-red" onclick="toast('Opening your live class')">${di("play",15)}Join class</button>`:""}`)+`
   <div class="astats">
-    ${astat("My batch",`${ic} ${S.batch.replace(" Batch","")}`,"schedule","g",`${to12h(st)} – ${to12h(en)}`,null,"changeBatch()")}
-    ${astat("Next class",nc?relDay(nc.start):"—","clock",nc&&nc.live?"r":"g",`<span class="trend ${nc&&nc.live?"dn":"up"}">${cd}</span> ${nc?to12h(st)+" · "+MIC[dayMode(nc.start)]+" "+MLBL(dayMode(nc.start)):""}`,null,"")}
+    ${IVR?astat("My schedule","🗓️ Personal","schedule","g",`${indivDaysTxt(IVR)}`,null,""):astat("My batch",`${ic} ${S.batch.replace(" Batch","")}`,"schedule","g",`${to12h(st)} – ${to12h(en)}`,null,"changeBatch()")}
+    ${astat("Next class",nc?relDay(nc.start):"—","clock",nc&&nc.live?"r":"g",`<span class="trend ${nc&&nc.live?"dn":"up"}">${cd}</span> ${nc?to12h(hhmm(nc.start))+" · "+MIC[dayMode(nc.start)]+" "+MLBL(dayMode(nc.start)):""}`,null,"")}
     ${astat("Attendance",att===null?"—":att+"%","check",att!==null&&att<75?"r":"g",ss.length?`<span class="trend ${att<75?"dn":"up"}">${pres} of ${ss.length}</span> classes`:"After your first class",att,"")}
     ${astat("Class mode",`${MIC[S.data.mode||"Online"]} ${esc(S.data.mode||"Online")}`,"data","g",(S.data.mode==="Hybrid"?(()=>{const c={Physical:0,Online:0,Both:0};[1,2,3,4,5,6].forEach(g=>{const x=new Date();x.setDate(x.getDate()+((g-x.getDay()+7)%7));c[dayMode(x)]++});return[c.Physical&&`${c.Physical} at the centre`,c.Online&&`${c.Online} online`,c.Both&&`${c.Both} either`].filter(Boolean).join(", ")})():S.data.mode==="Physical"?"At the Skill'n Cert centre":"Live online classes")+' · <span class="trend up">🔒 Read-only</span>',null,"")}
   </div>
+  ${IVR?`<div class="iv-note">${di("schedule",18)}<div><b>You have a personal class schedule</b><small>Set by the admissions office${IVR.reason?" · "+esc(IVR.reason):""} · ${IVR.from?"from "+fmtDate(IVR.from+"T00:00"):""}${IVR.until?" until "+fmtDate(IVR.until+"T00:00"):""}. It replaces your ${esc(S.batch||"batch")} timetable.</small></div></div>`:""}
   <div class="card dcard"><div class="dcard-h"><h3>This week</h3><span class="right sc-legend"><span>💻 Online</span><span>🏫 Physical</span>${S.data.mode==="Hybrid"?"<span>🔀 Physical + online</span>":""}<span><i class="ok"></i>Attended</span><span><i class="miss"></i>Missed</span><span><i class="up"></i>Upcoming</span></span></div><div class="wkgrid">${week}</div></div>`}
 function setBatch(n){S.batch=n;save();renderHome();toast(`You're in the ${n}`)}
 function changeBatch(){dmodal(`<div class="stripe"></div><div class="mb"><h3 style="font-size:18px;margin-bottom:6px">Request a batch change</h3><p style="color:var(--ink-3);font-size:13px;margin-bottom:16px">Changes are confirmed by admissions, depending on available seats.</p>
@@ -2217,7 +2274,7 @@ function vPayments(){const pp=pay(),P=pp.P;
   return head("Payments",`${esc(P.plan)} · ${esc(P.cat)}${pp.parts>1?` · ${pp.parts} instalments, ${freqLabel(pp.parts)}`:" · one-time payment"}`)+`
   <div class="mstats"><div class="card ms"><small>Plan total</small><b>${ngn(pp.total)}</b></div><div class="card ms"><small>Paid so far</small><b style="color:var(--green-d)">${ngn(pp.paid)}</b></div><div class="card ms"><small>Balance</small><b style="color:${pp.balance?"var(--red)":"var(--green-d)"}">${ngn(pp.balance)}</b></div><div class="card ms"><small>Instalments</small><b>${Math.min(S.instPaid,pp.parts)} of ${pp.parts}</b></div></div>
   <div class="card dcard"><div class="dcard-h"><h3>Payment plan</h3><span class="right"><div class="pbar" style="width:160px"><i style="width:${pp.paid/pp.total*100}%"></i></div></span></div>
-    ${pp.list.map(x=>{const isNext=pp.next&&pp.next.k===x.k,late=isNext&&x.due<new Date();return`<div class="inst ${x.paid?"paid":isNext?"due":""}"><span class="n">${x.paid?di("check",16):x.k+1}</span><div><b>${pp.parts>1?`Instalment ${x.k+1} of ${pp.parts}`:"Full payment"}</b><small>${x.paid?`Paid ${fmtDate(x.h?x.h.date:x.due)} · Ref ${x.h?x.h.ref:"—"}`:`${late?"Overdue since":"Due"} ${fmtDate(x.due)}`}</small></div>
+    ${pp.list.map(x=>{const isNext=pp.next&&pp.next.k===x.k,late=isNext&&x.due<new Date();return`<div class="inst ${x.paid?"paid":isNext?"due":""}"><span class="n">${x.paid?di("check",16):x.k+1}</span><div><b>${pp.parts>1?`Instalment ${x.k+1} of ${pp.parts}`:"Full payment"}<span class="inst-sem">${semCovers(x.k+1,pp.parts)}</span></b><small>${x.paid?`Paid ${fmtDate(x.h?x.h.date:x.due)} · Ref ${x.h?x.h.ref:"—"}`:`${late?"Overdue since":"Due"} ${fmtDate(x.due)}`}</small></div>
       <div class="end"><span class="amt">${ngn(x.amount)}</span>${x.paid?`<span class="pill g">Paid</span>`:isNext?`<button class="btn btn-red sbtn" onclick="payInstalment()">Pay ${ngn(x.amount+FEE)}</button>`:`<span class="pill n">Upcoming</span>`}</div></div>`}).join("")}
     ${pp.next?`<p style="color:var(--ink-3);font-size:12px;margin-top:10px">Includes a ${ngn(FEE)} processing fee per payment. Secured by Paystack.</p>`:""}
   </div>
@@ -2225,7 +2282,7 @@ function vPayments(){const pp=pay(),P=pp.P;
     ${S.history.map((h,i)=>[h,i]).reverse().slice(0,3).map(([h,i])=>`<tr><td>${fmtDate(h.date)}</td><td>${esc(h.label)}</td><td class="mono">${esc(h.ref)}</td><td style="font-weight:700">${ngn(h.amount)}</td><td style="text-align:right"><button class="btn btn-ghost sbtn" onclick="printReceipt(${i})">${di("print",15)}Receipt</button></td></tr>`).join("")}
   </tbody></table></div></div>`}
 let histF="all";
-function histRows(){const P=S.payment,fee=P.fee||FEE;return S.history.map((h,i)=>({i,date:h.date,ref:h.ref,amount:h.amount,fee,label:h.label,method:/ADM/.test(h.ref)?"Recorded by admissions":"Card · Paystack"})).sort((a,b)=>new Date(b.date)-new Date(a.date))}
+function histRows(){const P=S.payment,fee=P.fee||FEE;return S.history.map((h,i)=>({i,date:h.date,ref:h.ref,amount:h.amount,fee,label:h.label,method:h.method?h.method+" · admissions office":/ADM/.test(h.ref)?"Recorded by admissions":"Card · Paystack"})).sort((a,b)=>new Date(b.date)-new Date(a.date))}
 function vHistory(){const pp=pay(),all=histRows(),now=new Date(),y0=new Date(now.getFullYear(),0,1);
   const rows=all.filter(r=>histF==="all"||(histF==="year"?new Date(r.date)>=y0:new Date(r.date)>=new Date(now-90*864e5)));
   const groups={};rows.forEach(r=>{const k=new Date(r.date).toLocaleDateString("en-GB",{month:"long",year:"numeric"});(groups[k]=groups[k]||[]).push(r)});
@@ -2265,12 +2322,12 @@ function vRefer(){const c=myRefCode(),L=myReferrals(),en=L.filter(x=>x.enrolled)
   <div class="card dcard"><div class="dcard-h"><h3>Your referrals</h3></div>${L.length?L.map(x=>`<div class="ph-row"><span class="ph-ic" style="background:${x.enrolled?"":"#fff4e0"};color:${x.enrolled?"":"#b45309"}">${di(x.enrolled?"check":"clock",17)}</span><div class="ph-tx"><b>${mask(x.name)}</b><small>${x.enrolled?"Enrolled"+(x.at?" on "+fmtDate(x.at):""):"Application in progress · "+x.steps+" of 4 steps"}</small></div><span class="pill ${x.enrolled?"g":"n"}">${x.enrolled?"Enrolled":"Applying"}</span></div>`).join(""):`<div class="empty">No referrals yet. Share your code to invite your first friend.</div>`}</div>`}
 
 /* ---------- Add to calendar ---------- */
-function calData(){const[st,en]=BATCHES[S.batch],start=new Date(Math.max(new Date(),new Date(S.start)));start.setHours(0,0,0,0);while(start.getDay()===0)start.setDate(start.getDate()+1);
+function calData(){const IVR=myIndiv(),tp=IVR?(()=>{for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()+i);const p=dayPlan(d);if(!p.off&&p.st)return p}return{st:"09:00",en:"12:00"}})():null,[st,en]=IVR?[tp.st,tp.en]:BATCHES[S.batch],start=new Date(Math.max(new Date(),+new Date(S.start)||0));start.setHours(0,0,0,0);if(start.getDay()===0)start.setDate(start.getDate()+1);
   const end=addMonths(new Date(S.start),12),p=x=>String(x).padStart(2,"0"),ymd=d=>d.getFullYear()+p(d.getMonth()+1)+p(d.getDate()),hm=t=>t.replace(":","")+"00";
   const loc=(S.data.mode||"Online")==="Online"?"Online class (link shared before class)":(S.data.mode==="Physical"?"Skill'n Cert training centre":"Online or Skill'n Cert training centre (see your schedule)");
-  return{title:`Skill'n Cert · ${S.batch}`,st,en,start,end,ymd,hm,loc,desc:`Networking & Cybersecurity training (${S.data.mode||"Online"}). Class days Monday to Saturday. Check the student portal for updates.`,rrule:`FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA;UNTIL=${ymd(end)}T235959Z`}}
-function calModal(){if(!S.batch)return toast("Choose your batch first",true);const c=calData();
-  dmodal(`<div class="stripe"></div><div class="mb"><h3 style="font-size:18px;margin-bottom:6px">Add classes to your calendar</h3><p style="color:var(--ink-3);font-size:13px;margin-bottom:16px">${esc(S.batch)} · ${to12h(c.st)} – ${to12h(c.en)} · Monday to Saturday until ${fmtDate(c.end)}</p>
+  return{title:`Skill'n Cert · ${myIndiv()?"Personal class":S.batch}`,st,en,start,end,ymd,hm,loc,desc:`Networking & Cybersecurity training (${S.data.mode||"Online"}). Class days Monday to Saturday. Check the student portal for updates.`,rrule:`FREQ=WEEKLY;BYDAY=${IVR?[1,2,3,4,5,6,0].filter(d=>!IVR.days[d].off&&IVR.days[d].start===st).map(d=>["SU","MO","TU","WE","TH","FR","SA"][d]).join(",")||"MO":"MO,TU,WE,TH,FR,SA"};UNTIL=${ymd(end)}T235959Z`}}
+function calModal(){if(!hasSched())return toast("Choose your batch first",true);const c=calData();
+  dmodal(`<div class="stripe"></div><div class="mb"><h3 style="font-size:18px;margin-bottom:6px">Add classes to your calendar</h3><p style="color:var(--ink-3);font-size:13px;margin-bottom:16px">${myIndiv()?`Personal schedule · ${to12h(c.st)} – ${to12h(c.en)} · ${indivDaysTxt(myIndiv())}`:`${esc(S.batch)} · ${to12h(c.st)} – ${to12h(c.en)} · Monday to Saturday`} until ${fmtDate(c.end)}</p>
   <div class="cal-opts"><button onclick="calICS()"><span>${di("schedule",20)}</span><div><b>Download calendar file (.ics)</b><small>Works with Google Calendar, Outlook and iPhone / Android calendars</small></div></button>
   <button onclick="calGoogle()"><span style="background:#e8f0fe;color:#1a73e8"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><div><b>Open in Google Calendar</b><small>Adds a repeating event to your Google account</small></div></button></div></div>
   <div class="mf"><button class="btn btn-ghost" onclick="closeD()">Close</button></div>`)}
@@ -2635,7 +2692,7 @@ function idCardHTML(c){c=Object.assign({},c);{const x=new Date(c.issued||Date.no
 function printReceipt(idx=0){const P=S.payment,d=S.data;if(!P)return;if(!S.history)ensureDash();const H=S.history[idx]||S.history[0];
   const parts=P.parts||1,fee=P.fee||FEE,amt=Math.max(0,(H.amount||0)-fee),n=Math.min(idx+1,parts);
   openReceipt(receiptHTML({no:"RCT-"+String(H.ref).replace(/[^A-Z0-9]/gi,"").slice(-6).toUpperCase(),date:H.date,status:"Paid",name:((d.first||"")+" "+(d.last||"")).trim()||S.user.name,email:S.user.email,phone:d.whatsapp,
-    sid:"SNC-"+(P.ref||"").slice(-5).toUpperCase(),ref:H.ref,programme:P.cat,category:d.category,mode:d.mode,batch:S.batch,parts,paidParts:n,schedule:parts>1?Array.from({length:parts},(_,k)=>({label:`Instalment ${k+1} of ${parts}`,due:addMonths(P.date,k*instGap(parts)),amount:P.amount,paid:k<n,cur:k===n-1})):[],plan:P.plan+(parts>1?` · Instalment ${n} of ${parts}`:" · Full payment"),
+    sid:"SNC-"+(P.ref||"").slice(-5).toUpperCase(),ref:H.ref,method:H.method?H.method+(H.teller?" · "+H.teller:"")+" · Admissions office":/ADM/.test(H.ref)?"Recorded by admissions":undefined,programme:P.cat,category:d.category,mode:d.mode,batch:S.batch,parts,paidParts:n,schedule:parts>1?Array.from({length:parts},(_,k)=>({label:`Instalment ${k+1} of ${parts}`,due:addMonths(P.date,k*instGap(parts)),amount:P.amount,paid:k<n,cur:k===n-1})):[],plan:P.plan+(parts>1?` · Instalment ${n} of ${parts}`:" · Full payment"),
     line:"12-month Networking & Cybersecurity training programme",amount:amt,fee,planTotal:parts>1?P.amount*parts:0,balance:parts>1?P.amount*(parts-n):0,words:numWords(amt+fee)}))}
 /* ---------- Global sidebar ---------- */
 const GI={landing:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',plans:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',lock:'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'};
@@ -2645,7 +2702,7 @@ const TITLES={landing:["Application","Track and complete your enrolment"],apply:
 function sideOpen(o){$("#gside").classList.toggle("open",o);$("#gscrim").classList.toggle("show",o)}
 function renderSide(){if(!S.user)return;const paid=isPaid(),d=S.data,nm=(d.first?d.first+" "+(d.last||""):S.user.name);
   const n=S.done.slice(0,3).filter(Boolean).length+(paid?1:0),pct=n*25,status=paid?"Enrolled":maxStep()===4?"Ready to pay":"Applying";
-  $("#gsMe").innerHTML=`<div class="gs-prog"><div><span>Enrolment</span><b>${pct===100?"Complete":pct+"%"}</b></div><div class="gs-pbar"><i style="width:${pct}%"></i></div></div>`;$("#u-av").textContent=initials(nm);$("#u-name").textContent=nm;$("#u-mail").textContent=status+(d.category?" · "+d.category:"");$("#u-av").dataset.st=paid?"on":"";
+  $("#gsMe").innerHTML=`<div class="gs-prog"><div><span>Enrolment</span><b>${pct===100?"Complete":pct+"%"}</b></div><div class="gs-pbar"><i style="width:${pct}%"></i></div></div>`;$("#u-av").textContent=initials(nm);$("#u-name").textContent=nm;$("#u-mail").textContent=(paid&&semCfg().show?(r=>r.status==="completed"?"Graduate":"Semester "+r.sem)(mySem()):status)+(d.category?" · "+d.category:"");$("#u-av").dataset.st=paid?"on":"";
   const onA=curView==="landing"||curView==="apply";
   let pp=null,open=0;if(paid){ensureDash();pp=pay();open=(S.tickets||[]).filter(t=>t.status==="Open").length}
   const due=pp&&pp.next&&(pp.next.due-new Date())<7*864e5;
@@ -2676,7 +2733,8 @@ function route(){
 }
 window.addEventListener("popstate",()=>{closePay();route()});
 /* Live updates from the admin console (shared browser storage) */
-addEventListener("storage",e=>{if(e.key==="snc-plans"){applyPlanSettings();if(curView==="plans")renderPlans();toast("Plan prices were updated");return}if(e.key==="snc-announcements"&&S.user){if(isPaid())renderHome();toast("📣 New announcement from Skill'n Cert");return}if(e.key==="snc-hybrid"&&S.user&&isPaid()&&curView==="home"){renderHome();if(S.data.mode==="Hybrid")toast("Your hybrid class days were updated");return}if(e.key!=="snc-accounts"||!S.user)return;readAcc();const a=ACC[S.user.email];if(!a)return;
+var semLast=null;
+addEventListener("storage",e=>{if(e.key==="snc-indiv"&&S.user&&isPaid()){toast(myIndiv()?"🗓️ Your class schedule was updated by admissions":"Your batch timetable is back");renderHome();return}if((e.key==="snc-sem"||e.key==="snc-sessions"||e.key==="snc-sem-cfg")&&S.user&&isPaid()){const r=mySem(),k=r.status+r.sem;if(semLast&&semLast!==k&&semCfg().show&&semCfg().notify)toast(r.status==="completed"?"🎓 Congratulations! You have completed the programme":`🎉 You have been moved to Semester ${r.sem}`);semLast=k;const cur=(document.querySelector(".screen.show")||{}).id;if(cur==="s-home")renderHome();return}if(e.key==="snc-plans"){applyPlanSettings();if(curView==="plans")renderPlans();toast("Plan prices were updated");return}if(e.key==="snc-announcements"&&S.user){if(isPaid())renderHome();toast("📣 New announcement from Skill'n Cert");return}if(e.key==="snc-hybrid"&&S.user&&isPaid()&&curView==="home"){renderHome();if(S.data.mode==="Hybrid")toast("Your hybrid class days were updated");return}if(e.key!=="snc-accounts"||!S.user)return;readAcc();const a=ACC[S.user.email];if(!a)return;
   const oldB=S.batch,oldN=S.instPaid,oldM=(S.data||{}).mode;S=Object.assign(blank(),a.state);S.user={name:a.name,email:S.user.email};
   const cur=(document.querySelector(".screen.show")||{}).id;if(cur==="s-home")renderHome();else if(cur==="s-landing")renderLanding();
   if(S.data&&S.data.mode!==oldM&&oldM){toast(`Admissions changed your class mode to ${S.data.mode}`);fillForms()}

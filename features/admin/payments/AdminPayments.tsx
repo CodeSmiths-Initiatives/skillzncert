@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, CheckCircle2, Clock, FileText, Receipt, RefreshCw, RotateCcw, Wallet } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, FileText, Plus, Receipt, RefreshCw, RotateCcw, Wallet } from "lucide-react";
 import { EmptyState, LoadingBlock, PageHeader, Panel, SectionError, StatTile, StatusPill } from "@/components/dashboard/ui";
 import { FilterBar, FilterSelect, Pagination, SearchField, Table } from "@/components/dashboard/table";
 import { Button } from "@/components/ui/button";
-import { naira, shortDate } from "@/lib/student/format";
+import { naira, nairaFromKobo, shortDate } from "@/lib/student/format";
+import { FormAlert } from "@/components/form/FormAlert";
+import { MANUAL_PAYMENTS_UNAVAILABLE, type ManualPaymentReceipt } from "@/lib/payments/manual-payment";
 import { PaymentDocument, type PaymentDocumentData } from "../PaymentDocument";
+import { RecordPayment } from "./RecordPayment";
 import { useAdminPayments, type AdminPaymentRecord, type PaymentStatus } from "./useAdminPayments";
 
 const STATUS: Record<PaymentStatus, { label: string; tone: "ok" | "warn" | "bad" | "neutral" }> = {
@@ -16,9 +19,30 @@ const STATUS: Record<PaymentStatus, { label: string; tone: "ok" | "warn" | "bad"
   cancelled: { label: "Cancelled", tone: "neutral" },
 };
 
-export function AdminPayments() {
+export function AdminPayments({ manualPaymentsReady }: { manualPaymentsReady: boolean }) {
   const a = useAdminPayments();
   const [doc, setDoc] = useState<PaymentDocumentData | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+
+  const onRecorded = (r: ManualPaymentReceipt) => {
+    setRecording(false);
+    setSaved(`${nairaFromKobo(r.totalKobo)} ${r.method.toLowerCase()} payment recorded for ${r.studentName} (${r.reference}).`);
+    a.refresh();
+    setDoc({
+      key: r.paymentDocumentId,
+      kind: "receipt",
+      studentName: r.studentName,
+      studentEmail: r.studentEmail,
+      planName: `${r.planName} · ${r.label}`,
+      amount: r.totalKobo / 100,
+      status: "Completed",
+      paymentDate: r.paidAt,
+      reference: r.reference,
+      method: r.method,
+    });
+  };
 
   const open = (r: AdminPaymentRecord, kind: "invoice" | "receipt") =>
     setDoc({
@@ -32,6 +56,7 @@ export function AdminPayments() {
       paymentDate: r.paymentDate,
       dueDate: r.dueDate,
       reference: r.reference,
+      method: r.payment?.paymentMode || undefined,
     });
 
   return (
@@ -40,11 +65,28 @@ export function AdminPayments() {
         title="Payments"
         sub="Completed payments and open instalments."
         actions={
-          <Button variant="outline" size="sm" onClick={a.refresh} loading={a.refreshing}>
-            {!a.refreshing && <RefreshCw />} Refresh
-          </Button>
+          <>
+            <Button size="sm" onClick={() => { setSaved(null); if (manualPaymentsReady) setRecording(true); else setUnavailable(true); }}>
+              <Plus /> Record payment
+            </Button>
+            <Button variant="outline" size="sm" onClick={a.refresh} loading={a.refreshing}>
+              {!a.refreshing && <RefreshCw />} Refresh
+            </Button>
+          </>
         }
       />
+
+      {unavailable && (
+        <div className="mb-4">
+          <FormAlert>{MANUAL_PAYMENTS_UNAVAILABLE}</FormAlert>
+        </div>
+      )}
+
+      {saved && (
+        <div className="mb-4">
+          <FormAlert tone="success">{saved}</FormAlert>
+        </div>
+      )}
 
       <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile icon={Wallet} label="Revenue received" value={naira(a.analytics.completedRevenue)} hint={`${a.analytics.completedCount} payments`} />
@@ -120,6 +162,7 @@ export function AdminPayments() {
         )}
       </Panel>
 
+      <RecordPayment open={recording} onClose={() => setRecording(false)} onSaved={onRecorded} />
       <PaymentDocument doc={doc} onClose={() => setDoc(null)} />
     </div>
   );

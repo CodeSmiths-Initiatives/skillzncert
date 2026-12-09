@@ -2,6 +2,9 @@ import {
   calculateNextPaymentDate,
   calculatePlanExpiryDate,
   getStaticPlanById,
+  ONLINE_PAYMENT_PLANS,
+  POST_SECONDARY_PAYMENT_PLANS,
+  SIWES_PAYMENT_PLANS,
   type PaymentPlanConfig,
 } from "@/lib/payment-plans";
 import {
@@ -60,6 +63,19 @@ export function planDates(category: PlanCategory, tier: PlanTier, paidAt: Date) 
   const nextPaymentDate =
     plan && plan.installments.count > 1 ? calculateNextPaymentDate(tier, paidAt, 2, planType) : expiryDate;
   return { expiryDate, nextPaymentDate };
+}
+
+/** Allowed instalment amounts for a plan id, from payment-plans.ts (all categories using that id). */
+export function allowedInstalmentAmounts(planId: string): number[] {
+  return [ONLINE_PAYMENT_PLANS, SIWES_PAYMENT_PLANS, POST_SECONDARY_PAYMENT_PLANS]
+    .flatMap((plans) => Object.values(plans))
+    .filter((p) => p.id === planId && p.installments.count > 1)
+    .map((p) => p.installments.subsequentPayment);
+}
+
+/** A stored due's amount must be one of its plan's instalment amounts. */
+export function isValidDueAmount(due: { planId: string; dueAmount: number | string }): boolean {
+  return allowedInstalmentAmounts(due.planId).includes(Number(due.dueAmount));
 }
 
 export function formatNairaFromKobo(kobo: number): string {

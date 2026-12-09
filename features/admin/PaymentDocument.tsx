@@ -19,6 +19,7 @@ export type PaymentDocumentData = {
   paymentDate?: string;
   dueDate?: string;
   reference?: string;
+  method?: string;
 };
 
 /** Invoice (open dues) or receipt (completed payments), printed alone. */
@@ -43,6 +44,7 @@ export function PaymentDocument({ doc, onClose }: { doc: PaymentDocumentData | n
                   ["Status", doc.status],
                   ...(doc.paymentDate ? [["Paid on", shortDate(doc.paymentDate)]] : []),
                   ...(doc.dueDate ? [["Due date", shortDate(doc.dueDate)]] : []),
+                  ...(doc.method ? [["Method", doc.method]] : []),
                   ["Reference", doc.reference || "—"],
                 ] as [string, string][]
               ).map(([k, v]) => (
