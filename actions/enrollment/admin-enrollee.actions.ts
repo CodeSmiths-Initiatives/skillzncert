@@ -33,6 +33,8 @@ import { fetchOwnEnrollment } from "@/lib/payments/own-enrollment";
 import { strapiWriteToken } from "@/lib/payments/strapi-token";
 import { requestPasswordReset } from "@/lib/services/auth.service";
 import { submitEnrollment } from "@/lib/services/enrollment.service";
+import { fetchSessions, saveSemesterRecords } from "@/lib/services/semester.service";
+import { SEMESTERS, newRecord } from "@/lib/semester/semesters";
 import type { ApplicationFileKind, ApplicationFiles, ApplicationForm, WeekDay } from "@/lib/types/application.types";
 
 type Result<T> = { ok: true; data: T } | { ok: false; message: string };
@@ -345,6 +347,11 @@ export async function adminCreateEnrolleeAction(fd: FormData): Promise<Result<Ad
   const invalid = firstError(validateEnrollee(form, files, "add"));
   if (invalid) return { ok: false, message: invalid };
   const name = `${form.firstName} ${form.lastName}`.trim();
+  // Flag only (mock): the semester they start in (transfer students start later)
+  const startingSemester = NEW_FEATURES_ENABLED ? Number(fd.get("startingSemester") ?? 1) : 1;
+  if (!Number.isInteger(startingSemester) || startingSemester < 1 || startingSemester > SEMESTERS) {
+    return { ok: false, message: `Choose a starting semester between 1 and ${SEMESTERS}.` };
+  }
 
   if (await emailInUse(email, adminReadToken(guard.token))) {
     return { ok: false, message: "A student with this email already exists. Search for them on Enrollees instead." };
@@ -407,12 +414,21 @@ export async function adminCreateEnrolleeAction(fd: FormData): Promise<Result<Ad
     console.error("[admin enrollee] read new enrollment", error);
   }
 
+  if (NEW_FEATURES_ENABLED) {
+    try {
+      const token = adminReadToken(guard.token);
+      await saveSemesterRecords(token, [newRecord(userId, new Date().toISOString(), await fetchSessions(token), startingSemester, guard.user.username)]);
+    } catch (error) {
+      console.error("[admin enrollee] starting semester", error);
+    }
+  }
+
   // 3. Set-password email
   const emailSent = await sendSetPasswordEmail();
   await audit(
     `Added by ${guard.user.username}: ${name} (${email}), registered at the office${emailSent ? "" : ". Set-password email failed"}`,
     emailSent ? "info" : "warning",
-    { documentId, emailSent }
+    { documentId, emailSent, ...(NEW_FEATURES_ENABLED ? { startingSemester } : {}) }
   );
 
   revalidatePath("/dashboard", "layout");

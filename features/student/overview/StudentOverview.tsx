@@ -10,6 +10,8 @@ import { useStudentPayments } from "../payments/useStudentPayments";
 import { Timetable } from "../schedule/Timetable";
 import { useEnrollment } from "../useStudentBasics";
 import { useClassWeek } from "../schedule/useClassWeek";
+import { NEW_FEATURES_ENABLED } from "@/lib/config/features";
+import { SemesterCard } from "./SemesterCard";
 import { BATCH_LABELS } from "@/lib/types/schedule.types";
 
 export function StudentOverview({ username }: { username: string }) {
@@ -88,6 +90,8 @@ export function StudentOverview({ username }: { username: string }) {
           <StatTile icon={ClipboardList} label="Instalments" value={pay.loading ? "…" : pay.totalInstalments > 1 ? `${pay.instalmentsPaid} of ${pay.totalInstalments}` : pay.planPayment ? "Paid in full" : "—"} />
         </div>
       )}
+
+      {NEW_FEATURES_ENABLED && enrollment && <SemesterCard />}
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Panel

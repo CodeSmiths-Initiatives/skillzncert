@@ -7,6 +7,10 @@ import { FormAlert } from "@/components/form/FormAlert";
 import { Button } from "@/components/ui/button";
 import { DocumentsStep, EducationStep, PersonalStep } from "@/features/application/steps";
 import type { AddEnrolleeResult, EnrolleeProfile } from "@/lib/application/admin-enrollee";
+import { NEW_FEATURES_ENABLED } from "@/lib/config/features";
+import { SEMESTERS } from "@/lib/semester/semesters";
+import { Select } from "@/components/ui/select";
+import { MockBadge } from "@/components/dashboard/ui";
 import { useEnrolleeForm } from "./useEnrolleeForm";
 
 function Heading({ children }: { children: React.ReactNode }) {
@@ -22,6 +26,7 @@ export function EnrolleeForm(
   const edit = props.mode === "edit" ? props.profile : null;
   const f = useEnrolleeForm({ mode: props.mode, initial: edit?.form ?? null, initialEmail: edit?.email ?? "" });
   const [payNext, setPayNext] = useState(true);
+  const [startingSemester, setStartingSemester] = useState(1);
   const root = useRef<HTMLDivElement>(null);
 
   // Bring the first problem into view
@@ -35,6 +40,7 @@ export function EnrolleeForm(
   const save = () =>
     f.submit(async (fd) => {
       if (props.mode === "add") {
+        if (NEW_FEATURES_ENABLED) fd.append("startingSemester", String(startingSemester));
         const r = await adminCreateEnrolleeAction(fd);
         if (!r.ok) return r.message;
         props.onAdded(r.data, payNext);
@@ -67,6 +73,26 @@ export function EnrolleeForm(
         <EducationStep flush api={f.api} email={f.email} />
         <Heading>Documents</Heading>
         <DocumentsStep flush api={f.api} email={f.email} keepFiles={props.mode === "edit"} />
+
+        {props.mode === "add" && NEW_FEATURES_ENABLED && (
+          <>
+            <Heading>
+              <span className="flex items-center gap-2">Semester <MockBadge /></span>
+            </Heading>
+            <label className="mt-2 flex max-w-sm flex-col gap-1.5 text-[12.5px] font-semibold text-ink-2">
+              Starting semester
+              <Select value={startingSemester} onChange={(e) => setStartingSemester(Number(e.target.value))}>
+                {Array.from({ length: SEMESTERS }, (_, i) => (
+                  <option key={i + 1} value={i + 1}>
+                    Semester {i + 1}
+                    {i ? " (transfer)" : ""}
+                  </option>
+                ))}
+              </Select>
+              <span className="text-xs font-normal text-ink-3">Transfer students can start in a later semester.</span>
+            </label>
+          </>
+        )}
 
         {props.mode === "add" && (
           <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm font-semibold text-ink-2">
