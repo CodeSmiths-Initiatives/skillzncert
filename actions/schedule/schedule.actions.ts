@@ -1,7 +1,8 @@
 "use server";
 
 import { getAuthUser } from "@/lib/auth/get-auth-user";
-import { isAdmin } from "@/lib/auth/roles";
+import { requireAdmin } from "@/lib/auth/guards";
+import { strapiWriteToken } from "@/lib/payments/strapi-token";
 import {
   getBatchSchedule,
   getAllBatchSchedules,
@@ -12,6 +13,8 @@ import type { DaySchedule, BatchType } from "@/lib/types/schedule.types";
 import { revalidatePath } from "next/cache";
 import { logScheduleChange } from "@/actions/audit/audit.actions";
 import { BATCH_LABELS } from "@/lib/types/schedule.types";
+
+const BATCH_NAMES: BatchType[] = ["morning", "noon", "evening"];
 
 /**
  * Get all batch schedules (morning, noon, evening)
@@ -88,19 +91,15 @@ export async function saveBatchScheduleAction(
   batchName: BatchType,
   schedule: DaySchedule[]
 ) {
-  const { user, token } = await getAuthUser();
+  // Identity verified with Strapi (getVerifiedUser); only admins may change timetables
+  const guard = await requireAdmin();
+  if (!guard.ok) return { success: false, message: guard.message };
+  if (!BATCH_NAMES.includes(batchName)) return { success: false, message: "Choose a batch." };
 
-  if (!user || !token) {
-    return {
-      success: false,
-      message: "Unauthorized. Please log in again.",
-    };
-  }
-
-
-  if (!isAdmin(user)) {
-    return { success: false, message: "Only administrators can change the class schedule." };
-  }
+  // Writes use the server token (STRAPI_API_TOKEN). Until it's set in an environment, fall back
+  // to the admin's own login so the editor keeps working (BACKEND_TODO.md: Authenticated keeps
+  // weekly-schedule create/update until the token is live in production).
+  const token = strapiWriteToken(guard.token);
 
   try {
     // Check if batch schedule already exists
@@ -122,7 +121,7 @@ export async function saveBatchScheduleAction(
       result = await createBatchSchedule(batchName, schedule, token);
     }
 
-    // Log audit trail
+    // Audit entry: written with the admin's own session, so it carries their name
     await logScheduleChange(
       isUpdate ? "schedule_updated" : "schedule_created",
       BATCH_LABELS[batchName],
@@ -142,9 +141,14 @@ export async function saveBatchScheduleAction(
     };
   } catch (error) {
     console.error(`Save ${batchName} schedule error:`, error);
+    const raw = error instanceof Error ? error.message : "";
     return {
       success: false,
-      message: error instanceof Error ? error.message : `Failed to save ${batchName} schedule`,
+      message: /forbidden|401|403/i.test(raw)
+        ? "Strapi didn't allow this change. Ask the administrator to check the API token's weekly-schedule permissions."
+        : /fetch failed|network|econnrefused/i.test(raw)
+          ? "We couldn't reach the server. Check your connection and try again."
+          : `We couldn't save the ${BATCH_LABELS[batchName].toLowerCase()} timetable. Please try again.`,
     };
   }
 }
