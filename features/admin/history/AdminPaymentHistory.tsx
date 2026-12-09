@@ -75,7 +75,7 @@ export function AdminPaymentHistory() {
         ) : (
           <div id="admin-statement" className={h.loading ? "opacity-60" : undefined}>
             <div className="hidden p-5 print:block">
-              <BrandMark subtitle={site.partnerLine} />
+              <BrandMark subtitle={site.partnerLine} document />
               <h2 className="mt-3 text-lg font-bold">Payment transactions · page {h.page}</h2>
             </div>
             <Table head={["Date", "Student", "Plan", "Reference", "Method", "Amount", <span key="a" className="sr-only">Receipt</span>]} minWidth={860}>

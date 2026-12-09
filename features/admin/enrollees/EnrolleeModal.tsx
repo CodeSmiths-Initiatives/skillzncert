@@ -69,7 +69,7 @@ function ProfileView({ p, onEdit }: { p: EnrolleeProfile; onEdit: () => void }) 
     <div>
       <div id="enrollee-print" className="rounded-xl border border-line p-5">
         <div className="flex items-start justify-between gap-3">
-          <BrandMark subtitle={site.partnerLine} />
+          <BrandMark subtitle={site.partnerLine} document />
           <span className="font-mono text-xs text-ink-3">{studentNumber(p.id)}</span>
         </div>
         <div className="mt-4 flex gap-4">

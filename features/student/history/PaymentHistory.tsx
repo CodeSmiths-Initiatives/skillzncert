@@ -61,7 +61,7 @@ export function PaymentHistory({ name, email }: { name: string; email: string })
           <div id="statement">
             {/* Printed header */}
             <div className="hidden border-b border-line p-6 print:block">
-              <BrandMark subtitle={site.partnerLine} />
+              <BrandMark subtitle={site.partnerLine} document />
               <h2 className="mt-4 text-xl font-bold">Statement of payments</h2>
               <p className="text-sm">
                 {name} · {email} · {range === "all" ? "All time" : String(year)} · printed {shortDate(new Date().toISOString())}
@@ -177,7 +177,7 @@ export function PaymentHistory({ name, email }: { name: string; email: string })
         {receipt && (
           <div className="pb-2">
             <div id="receipt" className="rounded-xl border border-line p-5">
-              <BrandMark subtitle={site.partnerLine} />
+              <BrandMark subtitle={site.partnerLine} document />
               <h3 className="mt-4 text-lg font-bold text-ink">Payment receipt</h3>
               <dl className="mt-3 text-sm">
                 {(

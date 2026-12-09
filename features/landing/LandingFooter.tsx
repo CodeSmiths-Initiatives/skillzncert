@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { site } from "@/lib/config/site";
 import { cx } from "./cx";
-import { LogoMark } from "./LogoMark";
+import { SecLogo } from "@/components/brand/SecLogo";
 
 export function LandingFooter() {
   return (
@@ -10,7 +10,8 @@ export function LandingFooter() {
       <div className={cx("wrap")}>
         <div className={cx("ftop")}>
           <div className={cx("fbrand")}>
-            <LogoMark />
+            {/* Full logo on a white card: its dark grey text would vanish on the dark footer */}
+            <SecLogo variant="full" size={150} backing decorative />
             <div>
               <b>{site.name}</b>
               <small>{site.partnerLine}</small>
