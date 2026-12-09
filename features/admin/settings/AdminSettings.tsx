@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NEW_FEATURES_ENABLED } from "@/lib/config/features";
 import { useAccountSettings } from "@/lib/hooks/useAccountSettings";
+import { AcademicSettings } from "@/features/admin/semesters/AcademicSettings";
 
 export function AdminSettings({ username, email }: { username: string; email: string }) {
   return (
@@ -21,6 +22,7 @@ export function AdminSettings({ username, email }: { username: string; email: st
         <AccountCard username={username} email={email} />
         <SecurityCard />
       </div>
+      {NEW_FEATURES_ENABLED && <AcademicSettings />}
       {NEW_FEATURES_ENABLED && <NotificationsCard />}
     </div>
   );

@@ -1,10 +1,9 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { strapiWriteToken } from "@/lib/payments/strapi-token";
 import { updateEnrollmentPayment } from "@/lib/services/enrollment.service";
 import { assignBatchToEnrollee } from "@/lib/services/batch.service";
-import { getAuthUser } from "@/lib/auth/get-auth-user";
-import { isAdmin } from "@/lib/auth/roles";
+import { requireAdmin } from "@/lib/auth/guards";
 
 /**
  * Mark Enrollment as Paid with Automatic Batch Assignment
@@ -34,18 +33,11 @@ export async function markEnrollmentPaidAction(data: {
   documentId: string;
   isPaymentDone: boolean;
 }) {
-  const token = (await cookies()).get("auth_token")?.value;
-
-  if (!token) {
-    return { success: false, message: "Unauthorized" };
-  }
-
   // Server actions are callable from the browser: only admins may mark an enrollment paid
   // by hand. Students are marked paid by verifyPlanPaymentAction after Paystack confirms.
-  const { user } = await getAuthUser();
-  if (!user || !isAdmin(user)) {
-    return { success: false, message: "Only administrators can mark an enrollment as paid." };
-  }
+  const guard = await requireAdmin();
+  if (!guard.ok) return { success: false, message: guard.message };
+  const token = strapiWriteToken(guard.token);
 
   if (!data.documentId) {
     return {

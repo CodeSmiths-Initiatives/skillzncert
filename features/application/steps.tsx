@@ -41,16 +41,34 @@ import { cn } from "@/lib/utils";
 import { ChoiceCards, Field, FileDrop, IconInput, IconSelect, Section } from "./parts";
 import type { ApplicationFormApi } from "./useApplicationForm";
 
-type StepProps = { api: ApplicationFormApi; email: string };
+/** What the steps need from a form hook (the applicant's wizard, or the admin's enrollee form). */
+export type StepApi = Pick<
+  ApplicationFormApi,
+  "form" | "setField" | "touch" | "errorFor" | "toggleDay" | "setHasNetacad" | "files" | "setFile" | "processing"
+>;
 
-const body = "grid gap-x-[18px] gap-y-4 px-5 py-6 sm:grid-cols-2 sm:px-7";
+type StepProps = {
+  api: StepApi;
+  email: string;
+  /** Admin "Add enrollee": the email is typed in instead of coming from the account. */
+  emailInput?: { onChange: (v: string) => void; onBlur: () => void; error?: string };
+  /** Hint under a read-only email (default: the applicant's wording). */
+  emailHint?: string;
+  /** Admin edit: documents already on file, so new uploads are optional. */
+  keepFiles?: boolean;
+  /** Inside a modal: no outer padding. */
+  flush?: boolean;
+};
+
+const bodyClass = (flush?: boolean) =>
+  cn("grid gap-x-[18px] gap-y-4 sm:grid-cols-2", flush ? "py-2" : "px-5 py-6 sm:px-7");
 
 /* ================= Step 1: Personal information ================= */
-export function PersonalStep({ api, email }: StepProps) {
+export function PersonalStep({ api, email, emailInput, emailHint, flush }: StepProps) {
   const { form, setField, touch, errorFor, toggleDay } = api;
 
   return (
-    <div className={body}>
+    <div className={bodyClass(flush)}>
       <Section first icon={GraduationCap} title="Programme" sub="Choose the category that describes you" />
       <Field label="Category" required full htmlFor="currentEducationLevel" error={errorFor("currentEducationLevel")}>
         <IconSelect
@@ -241,9 +259,28 @@ export function PersonalStep({ api, email }: StepProps) {
           onBlur={() => touch("phoneNumber")}
         />
       </Field>
-      <Field label="Email address" htmlFor="email" hint="From your account. Contact support to change it.">
-        <IconInput icon={Mail} id="email" type="email" value={email} readOnly className="bg-surface-2 text-ink-2" />
-      </Field>
+      {emailInput ? (
+        <Field label="Email address" required htmlFor="email" error={emailInput.error} hint="Their login email. We'll send a link to set a password.">
+          <IconInput
+            icon={Mail}
+            id="email"
+            type="email"
+            inputMode="email"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="name@example.com"
+            maxLength={120}
+            value={email}
+            onChange={(e) => emailInput.onChange(e.target.value)}
+            onBlur={emailInput.onBlur}
+          />
+        </Field>
+      ) : (
+        <Field label="Email address" htmlFor="email" hint={emailHint ?? "From your account. Contact support to change it."}>
+          <IconInput icon={Mail} id="email" type="email" value={email} readOnly className="bg-surface-2 text-ink-2" />
+        </Field>
+      )}
 
       <Section icon={MapPin} title="Address" sub="Where you live" />
       <Field label="Residential address" required full htmlFor="address" error={errorFor("address")}>
@@ -292,11 +329,11 @@ export function PersonalStep({ api, email }: StepProps) {
 }
 
 /* ================= Step 2: Education details ================= */
-export function EducationStep({ api }: StepProps) {
+export function EducationStep({ api, flush }: StepProps) {
   const { form, setField, touch, errorFor, setHasNetacad } = api;
 
   return (
-    <div className={body}>
+    <div className={bodyClass(flush)}>
       <Section first icon={BookOpen} title="Academic background" sub="Your highest qualification and where you studied" />
       {NEW_FEATURES_ENABLED && (
         <Field label="Highest academic qualification" required full htmlFor="highestQualification" error={errorFor("highestQualification")}>
@@ -391,7 +428,7 @@ export function EducationStep({ api }: StepProps) {
                   className={cn(
                     "relative flex min-h-[58px] items-center gap-2.5 rounded-xl border-[1.5px] px-3.5 py-3 text-[13.5px] font-bold transition peer-focus-visible:ring-[3px] peer-focus-visible:ring-brand/25",
                     on
-                      ? "border-brand bg-brand-soft text-brand-dark shadow-[0_0_0_3px_rgba(26,92,99,.1)]"
+                      ? "border-brand bg-brand-soft text-brand-dark shadow-[0_0_0_3px_rgba(26,92,99,.1)] dark:text-brand-ink"
                       : errorFor("preferredNetwork")
                         ? "border-accent-red text-ink-2"
                         : "border-line text-ink-2"
@@ -420,7 +457,7 @@ export function EducationStep({ api }: StepProps) {
           <button
             type="button"
             // Larger hit area on touch screens without moving the label row
-            className="text-xs font-semibold text-brand hover:underline pointer-coarse:-my-3.5 pointer-coarse:py-3.5"
+            className="text-xs font-semibold text-brand hover:underline dark:text-brand-ink pointer-coarse:-my-3.5 pointer-coarse:py-3.5"
             onClick={() => {
               setField("numberForData", form.phoneNumber);
               touch("numberForData");
@@ -457,36 +494,36 @@ export function EducationStep({ api }: StepProps) {
 }
 
 /* ================= Step 3: Documents ================= */
-export function DocumentsStep({ api }: StepProps) {
+export function DocumentsStep({ api, keepFiles, flush }: StepProps) {
   const { files, setFile, processing, errorFor, form } = api;
   const placement = needsPlacementLetter(form);
 
   return (
-    <div className={body}>
-      <Field label="Passport photograph" required error={errorFor("passport")}>
+    <div className={bodyClass(flush)}>
+      <Field label="Passport photograph" required={!keepFiles} optional={keepFiles} error={errorFor("passport")}>
         <FileDrop
           label="passport photograph"
           file={files.passport}
           accept={FILE_RULES.passport.types.join(",")}
-          hint="Recent, plain background · JPG/PNG · max 1MB"
+          hint={`Recent, plain background · JPG/PNG · max 1MB${keepFiles ? " · leave empty to keep the current one" : ""}`}
           invalid={!!errorFor("passport")}
           onFile={(f) => setFile("passport", f)}
           busy={processing.passport}
         />
       </Field>
-      <Field label="School ID card / Valid ID" required error={errorFor("schoolIdCard")}>
+      <Field label="School ID card / Valid ID" required={!keepFiles} optional={keepFiles} error={errorFor("schoolIdCard")}>
         <FileDrop
           label="school ID card"
           file={files.schoolIdCard}
           accept={FILE_RULES.schoolIdCard.types.join(",")}
-          hint="Front side, all text readable · JPG/PNG · max 1MB"
+          hint={`Front side, all text readable · JPG/PNG · max 1MB${keepFiles ? " · leave empty to keep the current one" : ""}`}
           invalid={!!errorFor("schoolIdCard")}
           onFile={(f) => setFile("schoolIdCard", f)}
           busy={processing.schoolIdCard}
         />
       </Field>
       {placement && (
-        <Field label="SIWES / IT placement letter" required error={errorFor("placementLetter")}>
+        <Field label="SIWES / IT placement letter" required={!keepFiles} optional={keepFiles} error={errorFor("placementLetter")}>
           <FileDrop
             label="placement letter"
             file={files.placementLetter}
@@ -498,11 +535,11 @@ export function DocumentsStep({ api }: StepProps) {
           />
         </Field>
       )}
-      <div className="flex gap-3 rounded-xl border border-[#fde68a] bg-[#fffbeb] px-4 py-3.5 text-[13px] leading-normal text-[#92400e] sm:col-span-2">
+      <div className="flex gap-3 rounded-xl border border-[#fde68a] bg-[#fffbeb] px-4 py-3.5 text-[13px] leading-normal text-[#92400e] dark:border-warn/40 dark:bg-warn-soft dark:text-warn sm:col-span-2">
         <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
         <span>
-          Use good lighting and avoid glare. Blurry or cropped documents slow down your review. Files aren&apos;t
-          saved in your draft, so re-select them if you refresh the page.
+          Use good lighting and avoid glare. Blurry or cropped documents slow down your review.
+          {!flush && " Files aren't saved in your draft, so re-select them if you refresh the page."}
         </span>
       </div>
     </div>

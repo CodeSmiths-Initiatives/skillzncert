@@ -1,5 +1,6 @@
 "use server";
 
+import { strapiWriteToken } from "@/lib/payments/strapi-token";
 import { adminReadToken } from "@/lib/auth/admin-token";
 
 /**
@@ -68,7 +69,7 @@ export async function createPaymentDueAction(
       return { success: false, message: "Due date is required" };
     }
 
-    const result = await createPaymentDue(paymentDueData, token);
+    const result = await createPaymentDue(paymentDueData, strapiWriteToken(guard.token));
 
     return {
       success: true,
@@ -125,7 +126,7 @@ export async function createPaymentDuesBatchAction(
       }
     }
 
-    const results = await createPaymentDuesBatch(paymentDues, token);
+    const results = await createPaymentDuesBatch(paymentDues, strapiWriteToken(guard.token));
 
     return {
       success: true,
@@ -319,7 +320,7 @@ export async function updatePaymentDueAction(
       return { success: false, message: "Document ID is required" };
     }
 
-    const result = await updatePaymentDue(documentId, paymentDueData, token);
+    const result = await updatePaymentDue(documentId, paymentDueData, strapiWriteToken(guard.token));
 
     return {
       success: true,
@@ -371,7 +372,7 @@ export async function markPaymentDueAsPaidAction(
       return { success: false, message: "Payment information is incomplete" };
     }
 
-    const result = await markPaymentDueAsPaid(documentId, paymentInfo, token);
+    const result = await markPaymentDueAsPaid(documentId, paymentInfo, strapiWriteToken(guard.token));
 
     return {
       success: true,
@@ -409,7 +410,7 @@ export async function deletePaymentDueAction(documentId: string) {
       return { success: false, message: "Document ID is required" };
     }
 
-    await deletePaymentDue(documentId, token);
+    await deletePaymentDue(documentId, strapiWriteToken(guard.token));
 
     return {
       success: true,

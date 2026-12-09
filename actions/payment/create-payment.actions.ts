@@ -1,5 +1,6 @@
 "use server";
 
+import { strapiWriteToken } from "@/lib/payments/strapi-token";
 import { cookies } from "next/headers";
 import { createPayment } from "@/lib/services/payment.service";
 import type { CreatePaymentInput } from "@/lib/services/payment.service";
@@ -58,7 +59,7 @@ export async function createPaymentAction(paymentData: CreatePaymentInput) {
       return { success: false, message: "Payment reference cannot be empty" };
     }
 
-    const result = await createPayment(paymentData, token);
+    const result = await createPayment(paymentData, strapiWriteToken(guard.token));
 
     // Log audit trail for payment completion
     const { user } = await getAuthUser();

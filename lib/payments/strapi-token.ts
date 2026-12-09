@@ -9,3 +9,8 @@ export function strapiWriteToken(userToken: string): string {
   const serverToken = process.env.STRAPI_API_TOKEN?.trim();
   return serverToken ? serverToken : userToken;
 }
+
+/** True when STRAPI_API_TOKEN is set (features that must never fall back to a user's token). */
+export function hasServerToken(): boolean {
+  return Boolean(process.env.STRAPI_API_TOKEN?.trim());
+}

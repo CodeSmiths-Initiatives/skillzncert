@@ -19,6 +19,12 @@ import {
   saveHybridDays,
 } from "@/lib/services/schedule-request.service";
 import { createTicket, fetchTickets, replyToTicket } from "@/lib/services/support-ticket.service";
+import { fetchMyIndividualSchedule } from "@/lib/services/individual-schedule.service";
+import { fetchSemesterRecord, fetchSemesterSettings, fetchSessions } from "@/lib/services/semester.service";
+import { fetchPaymentDuesByUser } from "@/lib/services/payment-due.service";
+import { fetchPaymentsByUser } from "@/lib/services/payment.service";
+import { feeProgressFrom, isDue, newRecord, semesterNow, type FeeProgress, type Now, type StudentSemester } from "@/lib/semester/semesters";
+import type { IndividualSchedule } from "@/lib/schedule/individual";
 import { getEnrollmentData } from "@/lib/services/enrollment.service";
 import { APPLICATION_TO_PLAN_CATEGORY } from "@/lib/payments/pricing";
 import type { Announcement } from "@/lib/types/announcement.types";
@@ -151,4 +157,34 @@ export async function replyToTicketAction(input: { ticketId: unknown; message: u
 /** The admin's online / in-person day plan per batch (flag only). */
 export async function getHybridPlanAction(): Promise<Result<HybridPlan>> {
   return run(({ token }) => getHybridPlan(token));
+}
+
+/* ---------------- Individual (personal) class schedule ---------------- */
+/** The student's own personal schedule, if the admin set one (any status; the page decides what applies). */
+export async function getMyIndividualScheduleAction(): Promise<Result<IndividualSchedule | null>> {
+  return run(async ({ userId, token }) => {
+    const s = await fetchMyIndividualSchedule(token, userId);
+    // Only what the student needs: no admin name
+    return s ? { ...s, updatedBy: "" } : null;
+  });
+}
+
+/* ---------------- Semester card ---------------- */
+export type MySemester = { record: StudentSemester; due: boolean; now: Now; fee: FeeProgress };
+
+/** The student's own semester, or null when admissions hides semesters or they aren't enrolled yet. */
+export async function getMySemesterAction(): Promise<Result<MySemester | null>> {
+  return run(async ({ userId, token }) => {
+    const [settings, sessions, stored] = await Promise.all([fetchSemesterSettings(token), fetchSessions(token), fetchSemesterRecord(token, userId)]);
+    if (!settings.showToStudents) return null;
+    const enrollment = await getEnrollmentData(userId, token);
+    if (!enrollment || (!enrollment.isPaymentDone && !stored)) return null;
+    const record = stored ?? newRecord(userId, enrollment.createdAt || new Date().toISOString(), sessions);
+    const [dues, payments] = await Promise.all([fetchPaymentDuesByUser(userId, token), fetchPaymentsByUser(userId, token)]);
+    const live = dues.filter((d) => d.enrollmentDocumentId === enrollment.documentId);
+    const mine = payments.filter((p) => p.enrollmentDocumentId === enrollment.documentId);
+    const fee = feeProgressFrom(live, mine);
+    // Only the student's own history, without who moved them
+    return { record: { ...record, history: record.history.map((h) => ({ ...h, by: "" })) }, due: isDue(record, sessions, settings), now: semesterNow(sessions), fee };
+  });
 }

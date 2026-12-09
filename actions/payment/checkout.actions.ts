@@ -25,6 +25,7 @@ import {
   PLATFORM_FEE_KOBO,
   isPlanCategory,
   isPlanTier,
+  isValidDueAmount,
   planDates,
   resolvePlan,
 } from "@/lib/payments/pricing";
@@ -40,11 +41,6 @@ import {
   markPaymentDueAsPaid,
   type PaymentDueData,
 } from "@/lib/services/payment-due.service";
-import {
-  ONLINE_PAYMENT_PLANS,
-  POST_SECONDARY_PAYMENT_PLANS,
-  SIWES_PAYMENT_PLANS,
-} from "@/lib/payment-plans";
 import { createPayment, fetchPaymentByReference } from "@/lib/services/payment.service";
 import { generatePaymentReference } from "@/lib/services/paystack.service";
 import { generatePaymentDues } from "@/lib/utils/installment-calculator";
@@ -113,18 +109,6 @@ export async function startPlanCheckoutAction(input: {
 }
 
 /* ======================= Start instalment checkout ======================= */
-
-/** Allowed instalment amounts for a plan id, from payment-plans.ts (all categories using that id). */
-function allowedInstalmentAmounts(planId: string): number[] {
-  return [ONLINE_PAYMENT_PLANS, SIWES_PAYMENT_PLANS, POST_SECONDARY_PAYMENT_PLANS]
-    .flatMap((plans) => Object.values(plans))
-    .filter((p) => p.id === planId && p.installments.count > 1)
-    .map((p) => p.installments.subsequentPayment);
-}
-
-function isValidDueAmount(due: PaymentDueData): boolean {
-  return allowedInstalmentAmounts(due.planId).includes(Number(due.dueAmount));
-}
 
 /** The student's pending dues, earliest first. */
 async function pendingDues(userId: number, token: string): Promise<PaymentDueData[]> {

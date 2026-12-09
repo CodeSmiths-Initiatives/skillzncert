@@ -137,16 +137,79 @@ Create a Strapi role "Admin" for staff accounts with the find/update permissions
 restrict Authenticated to own records, and change `isAdmin()` (`lib/auth/roles.ts`) to
 `role.type === "admin"` (the verified `/users/me?populate=role` response already has it).
 
-### Kept for a future manual-payments screen (no UI yet)
-These admin-only server actions have no page today but are kept on purpose, for recording
-cash / bank-transfer payments by hand later. All check `requireAdmin()` (verified identity):
-- `actions/enrollment/mark-paid.actions.ts` — `markEnrollmentPaidAction` (mark paid + batch)
-- `actions/payment/create-payment.actions.ts` — `createPaymentAction` (+ audit log)
-- `actions/payment/update-payment.actions.ts` — `updatePaymentAction`, `deletePaymentAction`
-- `actions/payment/payment-dues.actions.ts` — `createPaymentDueAction`, `createPaymentDuesBatchAction`,
-  `updatePaymentDueAction`, `markPaymentDueAsPaidAction`, `deletePaymentDueAction`
-When the screen is built, have these use `strapiWriteToken()` (server token) like the
-verified checkout, and write an audit entry for every manual change.
+### Manual payments (Module 8a): the kept actions now have a screen
+Payments → **Record payment** (`features/admin/payments/RecordPayment.tsx`) records cash, bank
+transfer, POS and cheque payments through `actions/payment/manual-payment.actions.ts`
+(`requireAdmin()`, `strapiWriteToken()`, same plan amounts and order as the online checkout,
+₦2,000 fee per instalment covered — `MANUAL_FEE_PER_INSTALMENT_KOBO` in
+`lib/payments/manual-payment.ts`). References look like `SNC-CASH-20261208-7K2QX9` (never
+Paystack's `TRAN…`) and are checked unused before saving. Every manual payment writes an audit
+entry: "Recorded by <admin>: <method>, <reference> …" with the method's own reference, the note
+and the date received in `metadata`.
+
+The older single-purpose admin actions are kept and now also check `requireAdmin()` and write
+with `strapiWriteToken()`: `mark-paid.actions.ts`, `create-payment.actions.ts`,
+`update-payment.actions.ts`, and the admin writes in `payment-dues.actions.ts`.
+
+**Strapi changes that make it complete:**
+- `payment`: add `channelReference` (string, ≤40: teller no. / transfer reference / POS ID /
+  cheque no.), `note` (string, ≤120) and `recordedBy` (relation to user, or the admin's id as
+  integer). Until they exist these live only in the audit log, so the receipt can't show them.
+  Then send them from `recordManualPaymentAction` (step b).
+- `payment.paymentMode`: today a free string (`Online`, `Cash`, `Bank transfer`, `POS`,
+  `Cheque`). Optionally make it an enumeration of exactly those.
+- **`STRAPI_API_TOKEN` is required.** Without it the Record payment button shows "Manual
+  payments aren't available yet…" and the actions refuse: manual payments never write with an
+  admin's own login token.
+- `payment.paymentDate` is a `date` field: manual payments send the date received as
+  `YYYY-MM-DD` (Lagos). Online payments still send a full timestamp, which Strapi cuts to a
+  date in the server's timezone; consider sending the Lagos date there too.
+- `payment.reference` unique (item 1 above) also protects manual references.
+- Token permissions: as Module 5/7 (`enrollment` find/update, `payment` find/create,
+  `payment-due` find/create/update, `audit-log` create).
+
+### Add enrollee and edit profile (Module 8b)
+Enrollees → **Add enrollee**, and the enrollee modal's **Profile** tab (Edit profile) and
+**Payment** tab (record payment). Actions: `actions/enrollment/admin-enrollee.actions.ts`
+(`requireAdmin()`); same fields and rules as the application form
+(`lib/application/admin-enrollee.ts`, `features/application/steps.tsx`).
+
+**How adding works (no Strapi change needed today):** the enrollment `create` controller only
+accepts a logged-in student (it attaches `ctx.state.user`), so an API token can't create an
+enrollment for someone else. The action therefore:
+1. creates the account with `POST /api/auth/local/register` (username from the name + 4 digits,
+   a random password nobody sees or stores);
+2. submits the application with the new student's own session, exactly like applying
+   themselves (uploads + `POST /api/enrollments`; Strapi also sends its usual "enrollment
+   submitted" email);
+3. calls `POST /api/auth/forgot-password` so the student gets a link to set a password, and
+   writes an audit entry ("Added by <admin>: …").
+If the email can't be sent the account and enrollment are kept and the admin sees "Account
+created, but the email couldn't be sent. Ask the student to use Forgot password on the login
+page." (logged, audit severity warning).
+
+**Strapi requirements:**
+- **Live Strapi email must work** (the email plugin / SMTP used by forgot-password). Check the
+  reset-password email template links to the site's reset page (`/forgetPassword/otp`).
+- Public **register** must stay enabled, and **email confirmation must be off** (if Strapi asks
+  new accounts to confirm their email, register returns no session and the application can't be
+  added; the admin sees a readable message).
+- Strapi rate-limits `/auth/*` per IP; adding many students within a minute can hit it (the admin
+  sees "wait a minute and try again").
+- Token permissions (`STRAPI_API_TOKEN`), in addition to the payment ones:
+  `users-permissions` → **user.find** (to check an email isn't already registered before
+  creating the account; without it the register response is used),
+  `enrollment` → **update**, `upload` → **upload** (edit profile replaces passport / ID / letter).
+- Optional, for office registrations: **make `passport`, `schoolIdCard` and `numberForData`
+  optional** on `enrollment` (some walk-in students won't have them to hand). Until then the add
+  form requires them, same rules as the application form (photos compressed in the browser).
+- Cleaner long-term: a custom admin route (e.g. `POST /api/enrollments/admin-create` with an
+  Admin-role policy) that creates the user and the enrollment in one transaction, instead of
+  signing up and applying on the student's behalf.
+
+**Editing:** `PUT /api/enrollments/:documentId` with the server token; the login email is read-only
+(it's the student's sign-in). Changes show in the student's portal on their next page load.
+Audit: `enrollment_updated` listing the changed field names (never the values).
 
 ### Known performance issue: `AdminPaymentsSection` loads everything
 The admin Payments page (`features/admin/payments/useAdminPayments.ts`, logic kept from the
@@ -214,6 +277,70 @@ replacing a mock means changing only the service body.
 - **Types:** `lib/types/support.types.ts` — `SupportTicket`, `TicketMessage`, `TicketCategory`, `TicketStatus`
 - **Strapi:** `api::support-ticket.support-ticket` — `user` (relation), `subject` (string ≤120), `category` (enum `payment|class|account|data|other`), `status` (enum `open|answered|resolved`). `api::ticket-message.ticket-message` — `ticket` (relation), `from` (enum `student|support`), `body` (text ≤2000), `author` (relation to user).
 - **Permissions:** Authenticated: create/find own tickets and messages (policy on `user`). Admin: full (Module 7 support inbox).
+
+### Individual class schedules (Module 8c)
+- **Service:** `lib/services/individual-schedule.service.ts` — `fetchIndividualSchedules(token)`,
+  `fetchMyIndividualSchedule(token, userId)`, `saveIndividualSchedules(token, schedules)`,
+  `removeIndividualSchedule(token, userId)`
+- **Types / rules:** `lib/schedule/individual.ts` — `IndividualSchedule`, `PersonalDay`, `validateIndividual`
+- **Actions:** admin `actions/admin/individual-schedule.actions.ts` (flag + `requireAdmin()`;
+  students and whole batches are resolved from the real enrollments, "whole batch" = `batchName`);
+  student `getMyIndividualScheduleAction` in `actions/student/student.actions.ts` (own user id only).
+- **UI:** Batch schedule → Individual schedules (admin); Class schedule shows "Personal schedule"
+  while one applies, and the .ics / Google Calendar links use its days, start date and end date
+  (`UNTIL`), with online / in person in the event title.
+- **Strapi content type:** `api::individual-schedule.individual-schedule` —
+  `user` (relation, oneToOne to users-permissions user, unique: one personal schedule per student),
+  `enrollment` (relation to enrollment), `days` (json: 7 × `{ day, off, start "HH:MM", end "HH:MM",
+  mode "online"|"in-person" }`), `from` (date, optional), `until` (date, optional),
+  `reason` (string, ≤80, shown to the student), `baseTimetable` (enum `morning|noon|evening`,
+  optional), `groupLabel` (string, optional, e.g. "Batch 3" when set for a whole batch),
+  `updatedBy` (relation to user).
+- **Permissions:** Authenticated: `find` **own only** (policy on `user` = me; never other students').
+  Admin role / server token: `find`, `create`, `update`, `delete`.
+- **Notes:** saving for several students should be one request (a custom bulk route, or a
+  transaction) so a batch is never half-updated. Add an audit entry (`schedule_updated`) per save
+  and removal once it's real.
+
+### Semesters and promotion (Module 8d)
+- **Service:** `lib/services/semester.service.ts` — `fetchSessions`, `saveSession`, `deleteSession`,
+  `setCurrentSession`, `fetchSemesterSettings`, `saveSemesterSettings`, `fetchSemesterRecords`,
+  `fetchSemesterRecord(token, userId)`, `saveSemesterRecords` (all take the token first).
+- **Rules:** `lib/semester/semesters.ts` — due = a semester has ended (plus grace days) since the
+  student last moved; instalments needed for semester s = ceil(s × parts / 4) (Gold 1, Silver 1 per
+  2 semesters, Bronze 1 per semester); "cleared" = the next semester (or, in Semester 4, the whole
+  plan) is paid; promoting from Semester 4 marks Completed; undo removes the latest move only (never
+  the starting semester; a wrong one is corrected with "Set semester", recorded as a `set`).
+  Fee progress always comes from the **real** payments and dues (`feeProgressFrom`).
+- **Actions:** admin `actions/admin/semester.actions.ts` (flag + `requireAdmin()`; promotion
+  re-reads students, fees and settings on the server); student `getMySemesterAction` (own record only,
+  without who moved them). Add enrollee sends `startingSemester` (flag on).
+- **UI:** `/dashboard/semesters` (admin, sidebar count of students due), Settings → Academic,
+  student Overview semester card (only when "Show semesters to students" is on).
+- **Strapi content types / fields:**
+  - `api::academic-session.academic-session` — `name` (string, unique, `YYYY/YYYY`), `semesters`
+    (repeatable component `semester-dates`: `number` 1–4, `start` date, `end` date; exactly 4),
+    `isCurrent` (boolean; only one true — enforce in a lifecycle hook).
+  - `api::academic-setting.academic-setting` (single type) — `semesterLengthMonths` (integer 3|4|6),
+    `graceDays` (integer 0–60), `holdUntilPaid`, `requireNote`, `showToStudents`, `notifyStudents` (booleans).
+  - On `enrollment`: `semester` (integer 1–4, default 1), `semesterStatus` (enum `active|completed`),
+    `semesterSince` (datetime), `semesterSession` (string or relation to academic-session),
+    `completedAt` (datetime).
+  - `api::semester-move.semester-move` — `enrollment` (relation), `from` (integer), `to` (string:
+    `1`–`4` or `completed`), `kind` (enum `start|promote|set`: `start` = the starting placement from
+    Add enrollee / transfers, never undoable; `set` = an admin correction via "Set semester", note
+    required), `note` (string ≤120), `by` (relation to user), `notified` (boolean), `createdAt`. Undo
+    deletes the latest move (refused for `start`) and restores the enrollment fields in one request
+    (custom route), so the two can't disagree.
+- **Permissions:** Authenticated: read **own** enrollment semester fields and own semester-moves,
+  read academic sessions and the `showToStudents` flag; nothing else. Admin role / server token:
+  full on all four.
+- **Notifications (not built):** "Notify students" only records `notified: true` on each move. Real
+  messages need a sender: an email template ("You've moved up to Semester N" / "You've completed the
+  programme"), sent from a `semester-move` afterCreate lifecycle hook when `notifyStudents` is on, or
+  an in-portal announcement to that student. Nothing is sent today.
+- **Notes:** promoting many students should be one bulk request in a transaction; add an audit entry
+  per promotion and undo once it's real.
 
 ## Other Module 6 items
 

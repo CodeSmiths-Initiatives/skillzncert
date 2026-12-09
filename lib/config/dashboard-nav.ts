@@ -2,6 +2,7 @@ import {
   CalendarDays,
   Activity,
   CreditCard,
+  GraduationCap,
   Headphones,
   History,
   LayoutDashboard,
@@ -27,6 +28,8 @@ export type NavItem = {
   newFeature?: boolean;
   /** Only active on an exact path match (used for /dashboard). */
   exact?: boolean;
+  /** Shows a live count next to the label (filled in by the sidebar). */
+  count?: "semestersDue";
 };
 
 export type NavGroup = { label: string; items: NavItem[] };
@@ -64,6 +67,7 @@ const adminNav: NavGroup[] = [
       { label: "Payment history", href: "/dashboard/payments/history", icon: History },
       { label: "Revenue sharing", href: "/dashboard/revenue", icon: PieChart, newFeature: true },
       { label: "Batch schedule", href: "/dashboard/schedule", icon: CalendarDays },
+      { label: "Semesters", href: "/dashboard/semesters", icon: GraduationCap, newFeature: true, count: "semestersDue" },
       { label: "Free data", href: "/dashboard/free-data", icon: Wifi, newFeature: true },
       { label: "Announcements", href: "/dashboard/announcements", icon: Megaphone, newFeature: true },
       { label: "Support inbox", href: "/dashboard/support", icon: Headphones, newFeature: true },

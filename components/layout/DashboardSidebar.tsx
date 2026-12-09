@@ -5,6 +5,7 @@ import { LogOut, X } from "lucide-react";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { isNavItemActive, type NavGroup } from "@/lib/config/dashboard-nav";
 import { cn } from "@/lib/utils";
+import { NavCount } from "./NavCount";
 
 type DashboardSidebarProps = {
   groups: NavGroup[];
@@ -74,6 +75,7 @@ export function DashboardSidebar({
                       )}
                       <Icon className={cn("size-[18px] shrink-0", active ? "opacity-100" : "opacity-85")} />
                       <span className="truncate">{item.label}</span>
+                      {item.count && <NavCount kind={item.count} pathname={pathname} />}
                       {active && (
                         <span
                           aria-hidden

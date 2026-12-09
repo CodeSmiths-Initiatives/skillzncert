@@ -54,7 +54,7 @@ export function IconInput({ icon: Icon, className, ...props }: React.ComponentPr
   return (
     <div className="relative flex items-center">
       <Icon aria-hidden className="pointer-events-none absolute left-3.5 size-[17px] text-ink-3" />
-      <input className={cn(ctlInput, "group-data-[state=error]/field:bg-[#fff7f7]", className)} {...props} />
+      <input className={cn(ctlInput, "group-data-[state=error]/field:bg-[#fff7f7] dark:group-data-[state=error]/field:bg-accent-red-soft", className)} {...props} />
     </div>
   );
 }
@@ -123,8 +123,8 @@ export function ChoiceCards<T extends string>({
               >
                 <Check className="size-3.5" strokeWidth={3} />
               </i>
-              <b className={cn("text-sm", on ? "text-brand-dark" : "text-ink")}>{o.label}</b>
-              {o.hint && <small className="text-xs text-ink-3">{o.hint}</small>}
+              <b className={cn("text-sm", on ? "text-brand-dark dark:text-brand-ink" : "text-ink")}>{o.label}</b>
+              {o.hint && <small className={cn("text-xs", on ? "text-ink-2" : "text-ink-3")}>{o.hint}</small>}
             </span>
           </label>
         );
@@ -182,7 +182,7 @@ export function FileDrop({
       className={cn(
         "relative flex min-h-[210px] flex-col items-center justify-center gap-2 rounded-2xl border-2 bg-surface-2 text-center transition",
         file ? "border-solid border-brand p-3.5" : "border-dashed p-6",
-        over ? "border-brand bg-brand-soft" : invalid ? "border-accent-red bg-[#fff7f7]" : !file && "border-[#cfe1e3] hover:border-brand hover:bg-brand-soft"
+        over ? "border-brand bg-brand-soft" : invalid ? "border-accent-red bg-[#fff7f7] dark:bg-accent-red-soft" : !file && "border-[#cfe1e3] hover:border-brand hover:bg-brand-soft"
       )}
     >
       <input
@@ -197,7 +197,7 @@ export function FileDrop({
         }}
       />
       {busy ? (
-        <span role="status" className="flex items-center gap-2 text-[13px] font-semibold text-brand-dark">
+        <span role="status" className="flex items-center gap-2 text-[13px] font-semibold text-brand-dark dark:text-brand-ink">
           <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-brand/30 border-t-brand" />
           Preparing your photo…
         </span>
@@ -209,7 +209,7 @@ export function FileDrop({
           ) : (
             <FileText aria-hidden className="size-12 text-brand" />
           )}
-          <span className="flex max-w-full items-center gap-2 truncate text-[12.5px] font-semibold text-brand-dark">
+          <span className="flex max-w-full items-center gap-2 truncate text-[12.5px] font-semibold text-brand-dark dark:text-brand-ink">
             <Check aria-hidden className="size-4 shrink-0" />
             <span className="truncate">{file.name}</span>
             <span className="font-normal text-ink-3">· {(file.size / 1024).toFixed(0)} KB</span>
