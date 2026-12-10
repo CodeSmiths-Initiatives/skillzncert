@@ -16,7 +16,7 @@ function feeAnswer(event: LandingEvent | null): string {
       info.plans.map(({ tier, config }) => `${tierLabel(tier)} ₦${formatNaira(config.amount)}`).join(", ")
   );
   return (
-    `Yes, and there are three payment plans. ${lines.join(". ")}. ` +
+    `Yes, with three plans (Gold, Silver and Bronze) in each category. ${lines.join(". ")}. ` +
     "Silver and Bronze can be paid in instalments." +
     (event ? " The Linux Administration training is free." : "")
   );

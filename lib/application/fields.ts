@@ -1,4 +1,5 @@
 import type { ApplicationForm, ClassMode, PreferredTime, WeekDay } from "@/lib/types/application.types";
+import { GRADUATE_PLANS_ENABLED } from "@/lib/config/features";
 import type { PlanCategory } from "@/lib/plan-intent";
 
 /** Must match the Strapi enrollment `state` enumeration. */
@@ -14,18 +15,32 @@ export const STATE_LABELS: Partial<Record<string, string>> = { FCT: "Federal Cap
 /** Strapi `country` enumeration. */
 export const COUNTRIES = ["Nigeria"] as const;
 
-/** Values sent as `currentEducationLevel` today. */
-export const CATEGORIES = [
-  { value: "Undergraduate", label: "Undergraduate" },
-  { value: "IT & SIWES", label: "IT & SIWES" },
-  { value: "Post Secondary", label: "Post Secondary" },
-] as const;
 export const SIWES_CATEGORY = "IT & SIWES";
+/** Behind NEXT_PUBLIC_ENABLE_GRADUATE_PLANS (Strapi stores the category as a plain string). */
+export const GRADUATE_CATEGORY = "Graduate";
+
+const ALL_CATEGORIES = [
+  { value: "Undergraduate", label: "Undergraduate" },
+  { value: SIWES_CATEGORY, label: "IT & SIWES" },
+  { value: "Post Secondary", label: "Post Secondary" },
+  { value: GRADUATE_CATEGORY, label: "Graduate" },
+] as const;
+
+/** Values sent as `currentEducationLevel`: the categories offered right now. */
+export const CATEGORIES = ALL_CATEGORIES.filter((c) => c.value !== GRADUATE_CATEGORY || GRADUATE_PLANS_ENABLED);
+
+/** The options for a category select, keeping a saved value that's no longer offered (so it still shows). */
+export function categoryOptions(current?: string): readonly { value: string; label: string }[] {
+  return current && !CATEGORIES.some((c) => c.value === current)
+    ? [...CATEGORIES, ALL_CATEGORIES.find((c) => c.value === current) ?? { value: current, label: current }]
+    : CATEGORIES;
+}
 
 /** Landing-page plan category → application category (online has no single match). */
 export const CATEGORY_FROM_PLAN: Partial<Record<PlanCategory, string>> = {
   siwes: "IT & SIWES",
   "post-secondary": "Post Secondary",
+  graduate: GRADUATE_CATEGORY,
 };
 
 /** Strapi `preferredNetwork` enumeration values with display labels. */

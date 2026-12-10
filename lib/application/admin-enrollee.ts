@@ -97,6 +97,8 @@ export function validateEnrollee(
     if (!files.schoolIdCard) delete errors.schoolIdCard;
     if (!files.placementLetter) delete errors.placementLetter;
     if (initial && form.preferredStartDate && form.preferredStartDate === initial.preferredStartDate) delete errors.preferredStartDate;
+    // A saved category that's since been switched off (Graduate) can be kept, just not newly chosen
+    if (initial && form.currentEducationLevel && form.currentEducationLevel === initial.currentEducationLevel) delete errors.currentEducationLevel;
   }
   return errors;
 }

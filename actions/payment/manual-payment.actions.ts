@@ -10,7 +10,7 @@
 import { revalidatePath } from "next/cache";
 import { logAuditAction } from "@/actions/audit/audit.actions";
 import { requireAdmin } from "@/lib/auth/guards";
-import { ADMIN_TOOLS_ENABLED, ADMIN_TOOLS_OFF } from "@/lib/config/features";
+import { ADMIN_TOOLS_ENABLED, ADMIN_TOOLS_OFF, GRADUATE_PLANS_OFF } from "@/lib/config/features";
 import {
   CHANNEL_REF_MAX,
   CHANNEL_REF_MIN,
@@ -29,7 +29,7 @@ import {
   type RecordManualPaymentInput,
 } from "@/lib/payments/manual-payment";
 import {
-  APPLICATION_TO_PLAN_CATEGORY,
+  appliedPlanCategory,
   isPlanCategory,
   isPlanTier,
   isValidDueAmount,
@@ -37,7 +37,7 @@ import {
   resolvePlan,
 } from "@/lib/payments/pricing";
 import { hasServerToken, strapiWriteToken } from "@/lib/payments/strapi-token";
-import { CATEGORY_TO_PLAN_TYPE } from "@/lib/plan-intent";
+import { CATEGORY_TO_PLAN_TYPE, isCategoryOffered } from "@/lib/plan-intent";
 import { assignBatchToEnrollee } from "@/lib/services/batch.service";
 import { updateEnrollmentPayment } from "@/lib/services/enrollment.service";
 import { createPaymentDuesBatch, markPaymentDueAsPaid, type PaymentDueData } from "@/lib/services/payment-due.service";
@@ -172,7 +172,7 @@ export async function getManualPaymentContextAction(enrollmentDocumentId: unknow
       isPaymentDone: s.enrollment.isPaymentDone,
       batchName: s.enrollment.batchName,
       mode: modeOf(s),
-      defaultCategory: (applied && APPLICATION_TO_PLAN_CATEGORY[applied]) || "online",
+      defaultCategory: appliedPlanCategory(applied) ?? "online",
       dues,
       planName: anyDue?.planName ?? s.payments[0]?.planName ?? null,
       paidInstalments: Math.max(0, totalInstallments - s.open.length),
@@ -331,6 +331,8 @@ async function recordManualPayment(
     const category = input.category;
     const tier = input.tier;
     if (!isPlanCategory(category) || !isPlanTier(tier)) return { ok: false, message: "Choose a plan." };
+    // Open Graduate dues (from before a switch-off) can still be paid; only new Graduate plans are refused
+    if (!isCategoryOffered(category)) return { ok: false, message: GRADUATE_PLANS_OFF };
     const plan = resolvePlan(category, tier);
     const quote = quoteNewPlan(category, tier, Boolean(input.full));
     if (!plan || !quote) return { ok: false, message: "Choose a plan." };

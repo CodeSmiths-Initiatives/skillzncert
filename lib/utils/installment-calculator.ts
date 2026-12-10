@@ -18,33 +18,25 @@
  * @version 1.0.0
  */
 
-import {
-  ONLINE_PAYMENT_PLANS,
-  SIWES_PAYMENT_PLANS,
-  getStaticPlanById,
-  type PaymentPlanConfig,
-} from "@/lib/payment-plans";
-
-type PlanType = "online" | "siwes" | "postSecondary";
+import { getStaticPlanById, type PaymentPlanConfig, type PlanType } from "@/lib/payment-plans";
 import type { CreatePaymentDueInput } from "@/lib/services/payment-due.service";
 
+/** Plan ids carry their category as a suffix: "gold" (Online), "gold-siwes", "gold-graduate". */
+const SUFFIX_TYPES: [string, PlanType][] = [
+  ["-siwes", "siwes"],
+  ["-graduate", "graduate"],
+];
+
 /**
- * Helper function to get plan from either ONLINE or SIWES plans
- * Detects SIWES plans by "-siwes" suffix in planId
+ * The plan for an id. With an explicit plan type (online / siwes / postSecondary / graduate) it
+ * resolves within that category: Post Secondary ids ("gold") would otherwise resolve to Online.
+ * Without one, the id's suffix picks the category (no suffix = Online).
  */
 function getPlanByIdAndType(planId: string, planType?: PlanType): PaymentPlanConfig | null {
-  // With an explicit plan type (online / siwes / postSecondary), resolve within that
-  // category: Post Secondary ids ("gold") would otherwise resolve to the Online plans.
-  if (planType) {
-    return getStaticPlanById(planId.replace("-siwes", "").toLowerCase(), planType);
-  }
-  const isSiwes = planId.includes("-siwes");
-  const plans = isSiwes ? SIWES_PAYMENT_PLANS : ONLINE_PAYMENT_PLANS;
-
-  // Extract base plan ID (remove -siwes suffix if present)
-  const basePlanId = planId.replace("-siwes", "").toLowerCase();
-
-  return plans[basePlanId] || null;
+  const id = planId.toLowerCase();
+  const suffix = SUFFIX_TYPES.find(([s]) => id.endsWith(s));
+  const tier = suffix ? id.slice(0, -suffix[0].length) : id;
+  return getStaticPlanById(tier, planType ?? suffix?.[1] ?? "online");
 }
 
 export interface InstallmentSchedule {

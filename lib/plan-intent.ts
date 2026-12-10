@@ -4,7 +4,10 @@
  * (?plan=gold&category=online) so the plan step opens on their choice.
  */
 export const PLAN_TIERS = ["gold", "silver", "bronze"] as const;
-export const PLAN_CATEGORIES = ["online", "siwes", "post-secondary"] as const;
+import type { PlanType } from "@/lib/payment-plans";
+import { GRADUATE_PLANS_ENABLED } from "@/lib/config/features";
+
+export const PLAN_CATEGORIES = ["online", "siwes", "post-secondary", "graduate"] as const;
 
 export type PlanTier = (typeof PLAN_TIERS)[number];
 export type PlanCategory = (typeof PLAN_CATEGORIES)[number];
@@ -15,7 +18,13 @@ export const CATEGORY_TO_PLAN_TYPE = {
   online: "online",
   siwes: "siwes",
   "post-secondary": "postSecondary",
-} as const satisfies Record<PlanCategory, "online" | "siwes" | "postSecondary">;
+  graduate: "graduate",
+} as const satisfies Record<PlanCategory, PlanType>;
+
+/** Whether a category can be offered right now (Graduate sits behind its own switch). */
+export function isCategoryOffered(category: PlanCategory): boolean {
+  return category !== "graduate" || GRADUATE_PLANS_ENABLED;
+}
 
 type ParamSource =
   | URLSearchParams
@@ -41,7 +50,7 @@ export function parsePlanIntent(source: ParamSource | null | undefined): PlanInt
   const category = read(source, "category")?.toLowerCase();
   return {
     ...(isOneOf(PLAN_TIERS, plan) ? { plan } : {}),
-    ...(isOneOf(PLAN_CATEGORIES, category) ? { category } : {}),
+    ...(isOneOf(PLAN_CATEGORIES, category) && isCategoryOffered(category) ? { category } : {}),
   };
 }
 

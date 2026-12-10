@@ -33,6 +33,7 @@ import {
   setTicketStatus,
   type InboxTicket,
 } from "@/lib/services/support-ticket.service";
+import { PLAN_CATEGORIES, isCategoryOffered } from "@/lib/plan-intent";
 import type { Announcement, AnnouncementInput } from "@/lib/types/announcement.types";
 import type { DataDelivery, DataLine, DataLineChangeRequest, DataNetwork } from "@/lib/types/free-data.types";
 import type { BatchChangeRequest, HybridPlan } from "@/lib/types/schedule-request.types";
@@ -59,7 +60,7 @@ const int = (v: unknown) => (typeof v === "number" && Number.isInteger(v) ? v : 
 /* ---------------- Announcements ---------------- */
 const CATS = ["general", "class", "payment", "event"];
 const PRIOS = ["normal", "important", "urgent"];
-const AUDS = ["all", "online", "siwes", "post-secondary"];
+const AUDS = ["all", ...PLAN_CATEGORIES.filter(isCategoryOffered)];
 
 export async function adminListAnnouncementsAction(): Promise<Result<Announcement[]>> {
   return admin((t) => fetchAllAnnouncements(t));

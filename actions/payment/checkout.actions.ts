@@ -15,6 +15,7 @@
 import { revalidatePath } from "next/cache";
 import { logAuditAction, logPaymentCompleted } from "@/actions/audit/audit.actions";
 import { getAuthUser } from "@/lib/auth/get-auth-user";
+import { GRADUATE_PLANS_OFF } from "@/lib/config/features";
 import { fetchOwnEnrollment } from "@/lib/payments/own-enrollment";
 import { readMetadata, verifyPaystackTransaction, type PaystackTransaction } from "@/lib/payments/paystack-server";
 import { clearPendingReference, readPendingReference, setPendingReference } from "@/lib/payments/pending-ref";
@@ -31,7 +32,7 @@ import {
 } from "@/lib/payments/pricing";
 import { strapiWriteToken } from "@/lib/payments/strapi-token";
 import type { CheckoutConfig, PaymentReceipt, VerifyResult } from "@/lib/payments/types";
-import { CATEGORY_TO_PLAN_TYPE } from "@/lib/plan-intent";
+import { CATEGORY_TO_PLAN_TYPE, isCategoryOffered } from "@/lib/plan-intent";
 import { assignBatchToEnrollee } from "@/lib/services/batch.service";
 import { updateEnrollmentPayment } from "@/lib/services/enrollment.service";
 import {
@@ -59,6 +60,7 @@ export async function startPlanCheckoutAction(input: {
   if (!isPlanCategory(input.category) || !isPlanTier(input.tier)) {
     return { ok: false, message: "Please choose a plan to continue." };
   }
+  if (!isCategoryOffered(input.category)) return { ok: false, message: GRADUATE_PLANS_OFF };
   const plan = resolvePlan(input.category, input.tier);
   if (!plan) return { ok: false, message: "That plan isn't available. Please choose another one." };
 

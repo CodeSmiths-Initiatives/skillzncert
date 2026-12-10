@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { compressImageForUpload } from "@/lib/application/compress-image";
-import { CATEGORIES, COUNTRIES, NETWORKS, NIGERIAN_STATES, STATE_LABELS } from "@/lib/application/fields";
+import { categoryOptions, COUNTRIES, NETWORKS, NIGERIAN_STATES, STATE_LABELS } from "@/lib/application/fields";
 import { formatPhone } from "@/lib/application/phone";
 import type { EnrollmentData } from "@/lib/services/enrollment.service";
 import { shortDate, studentNumber } from "@/lib/student/format";
@@ -150,7 +150,7 @@ function ProfileBody({ enrollment, email, onSaved }: { enrollment: EnrollmentDat
           </Panel>
           <Panel title="Education">
             <dl className="grid grid-cols-[minmax(0,1fr)] gap-5 sm:grid-cols-2">
-              {select("currentEducationLevel", "Category", CATEGORIES)}
+              {select("currentEducationLevel", "Category", categoryOptions(enrollment.currentEducationLevel))}
               {text("yearOfStudy", "Year of study", { inputMode: "numeric", maxLength: 4 })}
               {text("universityAttending", "Institution")}
               {text("previousCertification", "Previous certification")}
