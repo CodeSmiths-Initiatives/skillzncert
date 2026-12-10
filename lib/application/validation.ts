@@ -1,6 +1,6 @@
-import { NEW_FEATURES_ENABLED } from "@/lib/config/features";
+import { GRADUATE_PLANS_ENABLED, NEW_FEATURES_ENABLED } from "@/lib/config/features";
 import type { ApplicationFiles, ApplicationForm } from "@/lib/types/application.types";
-import { FILE_RULES, SIWES_CATEGORY } from "./fields";
+import { FILE_RULES, GRADUATE_CATEGORY, SIWES_CATEGORY } from "./fields";
 import { PHONE_ERROR, normalisePhone } from "./phone";
 
 /**
@@ -68,7 +68,11 @@ export function needsPlacementLetter(form: ApplicationForm): boolean {
 
 export function validateApplication(form: ApplicationForm, files: ApplicationFiles): ApplicationErrors {
   const e: ApplicationErrors = {
-    currentEducationLevel: form.currentEducationLevel ? undefined : "Choose the category that describes you.",
+    currentEducationLevel: !form.currentEducationLevel
+      ? "Choose the category that describes you."
+      : form.currentEducationLevel === GRADUATE_CATEGORY && !GRADUATE_PLANS_ENABLED
+        ? "Graduate isn't open for applications yet. Please choose another category."
+        : undefined,
     firstName: name(form.firstName, "First name"),
     lastName: name(form.lastName, "Last name"),
     phoneNumber: phone(form.phoneNumber, "your WhatsApp number"),

@@ -160,7 +160,12 @@ export default function PaymentPage({ userEmail, initialCategory, initialPlan, a
         )}
 
         {/* Tabs */}
-        <div role="tablist" aria-label="Plan category" className="my-5 flex w-full gap-1 rounded-[14px] border border-line bg-surface p-[5px] shadow-soft max-sm:flex-col">
+        <div role="tablist" aria-label="Plan category" className={cn(
+            "my-5 grid w-full gap-1 rounded-[14px] border border-line bg-surface p-[5px] shadow-soft",
+            // Stacked below 640px; four tabs go 2 x 2 until 1024px
+            PLAN_CATEGORY_INFO.length === 4 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"
+          )}
+        >
           {PLAN_CATEGORY_INFO.map((c) => {
             const on = c.category === category;
             return (
@@ -171,7 +176,7 @@ export default function PaymentPage({ userEmail, initialCategory, initialPlan, a
                 aria-selected={on}
                 onClick={() => changeCategory(c.category)}
                 className={cn(
-                  "min-h-11 flex-1 rounded-[10px] px-3 py-2.5 text-center text-[13px] font-bold transition sm:text-sm",
+                  "min-h-11 rounded-[10px] px-3 py-2.5 text-center text-[13px] font-bold transition sm:text-sm",
                   on ? "bg-brand text-white shadow-[0_6px_14px_-6px_rgba(26,92,99,.8)]" : "text-ink-2 hover:text-ink"
                 )}
               >
@@ -189,7 +194,7 @@ export default function PaymentPage({ userEmail, initialCategory, initialPlan, a
         <div className="grid items-start gap-[22px] lg:grid-cols-[minmax(0,1fr)_380px]">
           {/* Plans */}
           <div className="flex min-w-0 flex-col gap-3.5">
-            <div role="radiogroup" aria-label={`${info.tabLabel} plans`} className="flex flex-col gap-3.5">
+            <div role="radiogroup" aria-label={`${info.fullLabel}s`} className="flex flex-col gap-3.5">
               {info.plans.map(({ tier: t, config }) => {
                 const sel = t === selected.tier;
                 const parts = config.installments.count;

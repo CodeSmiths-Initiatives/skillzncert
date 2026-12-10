@@ -1,5 +1,6 @@
 "use client";
 
+import { CATEGORY_LABELS } from "@/lib/payments/pricing";
 import { useState, useTransition } from "react";
 import { Info, Save } from "lucide-react";
 import { adminGetPaymentSettingsAction, adminSavePaymentSettingsAction } from "@/actions/admin/admin-mock.actions";
@@ -11,7 +12,7 @@ import type { PaymentSettings as Settings } from "@/lib/services/payment-setting
 import { naira, shortDate } from "@/lib/student/format";
 import { useAdminMock } from "../useAdminMock";
 
-const CAT = { online: "Online Class", siwes: "IT & SIWES", "post-secondary": "Post Secondary" } as const;
+const CAT = CATEGORY_LABELS;
 const toNaira = (k: number) => Math.round(k) / 100;
 const toKobo = (n: string) => Math.round(Number(n || 0) * 100);
 

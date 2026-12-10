@@ -30,3 +30,17 @@ export const ADMIN_TOOLS_ENABLED =
 /** Shown when one of those tools is called while the switch is off. */
 export const ADMIN_TOOLS_OFF =
   "Recording payments and adding enrollees aren't switched on yet. Ask the administrator to finish setup.";
+
+/**
+ * Graduate payment category (plans gold-graduate / silver-graduate / bronze-graduate).
+ * Strapi's payment.planId and payment-due.planId enumerations must include those ids first,
+ * or a Graduate payment would be charged on Paystack and then rejected by Strapi.
+ * Turn on only after that change is deployed (BACKEND_TODO.md, "Live setup").
+ *
+ * Off by default. Set NEXT_PUBLIC_ENABLE_GRADUATE_PLANS=true to turn it on (rebuild needed).
+ */
+export const GRADUATE_PLANS_ENABLED =
+  process.env.NEXT_PUBLIC_ENABLE_GRADUATE_PLANS === "true";
+
+/** Shown when a Graduate plan is requested while the switch is off. */
+export const GRADUATE_PLANS_OFF = "Graduate plans aren't available yet. Please choose another category or contact us.";

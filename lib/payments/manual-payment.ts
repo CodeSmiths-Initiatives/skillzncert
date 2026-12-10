@@ -5,7 +5,7 @@
  * All amounts are in kobo.
  */
 import { CATEGORY_LABELS, PLATFORM_FEE_KOBO, resolvePlan } from "./pricing";
-import type { PlanCategory, PlanTier } from "@/lib/plan-intent";
+import { isCategoryOffered, type PlanCategory, type PlanTier } from "@/lib/plan-intent";
 
 /**
  * Processing fee added for each instalment a manual payment covers (same as online:
@@ -124,7 +124,7 @@ export type ManualPaymentContext = {
 };
 
 export function planOptions(): ManualPlanOption[] {
-  return (Object.keys(CATEGORY_LABELS) as PlanCategory[]).map((category) => ({
+  return (Object.keys(CATEGORY_LABELS) as PlanCategory[]).filter(isCategoryOffered).map((category) => ({
     category,
     categoryLabel: CATEGORY_LABELS[category],
     tiers: (["gold", "silver", "bronze"] as PlanTier[]).flatMap((tier) => {

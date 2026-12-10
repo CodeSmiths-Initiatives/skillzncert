@@ -22,7 +22,7 @@ import {
   Wifi,
 } from "lucide-react";
 import {
-  CATEGORIES,
+  categoryOptions,
   CLASS_MODES,
   COUNTRIES,
   FILE_RULES,
@@ -79,7 +79,7 @@ export function PersonalStep({ api, email, emailInput, emailHint, flush }: StepP
           onBlur={() => touch("currentEducationLevel")}
         >
           <option value="">Select your category</option>
-          {CATEGORIES.map((c) => (
+          {categoryOptions(form.currentEducationLevel).map((c) => (
             <option key={c.value} value={c.value}>
               {c.label}
             </option>

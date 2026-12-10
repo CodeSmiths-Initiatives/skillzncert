@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight, Award, Briefcase, Check, FileCheck, GraduationCap, LifeBuoy, Medal, Monitor, Package, School } from "lucide-react";
+import { GRADUATE_PLANS_ENABLED } from "@/lib/config/features";
 import { site } from "@/lib/config/site";
 import {
   PLAN_CATEGORY_INFO,
@@ -17,7 +18,7 @@ import { cx } from "./cx";
 import { Eyebrow } from "./Eyebrow";
 import { useTabs } from "./useTabs";
 
-const TAB_ICONS = { online: Monitor, siwes: Briefcase, "post-secondary": School } as const;
+const TAB_ICONS = { online: Monitor, siwes: Briefcase, "post-secondary": School, graduate: GraduationCap } as const;
 const EVERY_ICONS = [Award, LifeBuoy, Package, FileCheck];
 
 const clean = (f: string) => f.replace(/\.$/, "");
@@ -34,12 +35,15 @@ export function Plans() {
             Choose <span>your plan</span>
           </h2>
           <p>
-            Pick the payment plan that fits you: online classes, IT &amp; SIWES placement or post secondary. Every
-            plan includes a year of support after training and an exit package.
+            Pick the payment plan that fits you:{" "}
+            {GRADUATE_PLANS_ENABLED
+              ? "online classes, IT & SIWES placement, post secondary or graduate."
+              : "online classes, IT & SIWES placement or post secondary."}{" "}
+            Every plan includes a year of support after training and an exit package.
           </p>
         </div>
 
-        <div className={cx("ptabs")} role="tablist" aria-label="Payment plans">
+        <div className={cx("ptabs")} role="tablist" aria-label="Payment plans" data-count={PLAN_CATEGORY_INFO.length}>
           {PLAN_CATEGORY_INFO.map((info, i) => {
             const Icon = TAB_ICONS[info.category];
             return (
@@ -83,7 +87,9 @@ export function Plans() {
                           {best && (
                             <span className={cx("badge")}>
                               <GraduationCap size={13} aria-hidden />
-                              Includes starter package
+                              {/* One of the two shows, by card width (landing.module.css) */}
+                              <span className={cx("bfull")}>Includes starter package</span>
+                              <span className={cx("bshort")}>Starter package</span>
                             </span>
                           )}
                         </div>

@@ -2,6 +2,7 @@ import {
   calculateNextPaymentDate,
   calculatePlanExpiryDate,
   getStaticPlanById,
+  GRADUATE_PAYMENT_PLANS,
   ONLINE_PAYMENT_PLANS,
   POST_SECONDARY_PAYMENT_PLANS,
   SIWES_PAYMENT_PLANS,
@@ -9,6 +10,7 @@ import {
 } from "@/lib/payment-plans";
 import {
   CATEGORY_TO_PLAN_TYPE,
+  isCategoryOffered,
   PLAN_CATEGORIES,
   PLAN_TIERS,
   type PlanCategory,
@@ -27,6 +29,7 @@ export const CATEGORY_LABELS: Record<PlanCategory, string> = {
   online: "Online Class",
   siwes: "IT & SIWES",
   "post-secondary": "Post Secondary",
+  graduate: "Graduate",
 };
 
 /** Application category (currentEducationLevel) → plan category, for preselection and the mismatch check. */
@@ -34,7 +37,14 @@ export const APPLICATION_TO_PLAN_CATEGORY: Record<string, PlanCategory> = {
   Undergraduate: "online",
   "IT & SIWES": "siwes",
   "Post Secondary": "post-secondary",
+  Graduate: "graduate",
 };
+
+/** The plan category for an application category, if it's offered right now (Graduate has a switch). */
+export function appliedPlanCategory(level: string | null | undefined): PlanCategory | undefined {
+  const category = level ? APPLICATION_TO_PLAN_CATEGORY[level] : undefined;
+  return category && isCategoryOffered(category) ? category : undefined;
+}
 
 export function isPlanCategory(v: unknown): v is PlanCategory {
   return typeof v === "string" && (PLAN_CATEGORIES as readonly string[]).includes(v);
@@ -67,7 +77,7 @@ export function planDates(category: PlanCategory, tier: PlanTier, paidAt: Date) 
 
 /** Allowed instalment amounts for a plan id, from payment-plans.ts (all categories using that id). */
 export function allowedInstalmentAmounts(planId: string): number[] {
-  return [ONLINE_PAYMENT_PLANS, SIWES_PAYMENT_PLANS, POST_SECONDARY_PAYMENT_PLANS]
+  return [ONLINE_PAYMENT_PLANS, SIWES_PAYMENT_PLANS, POST_SECONDARY_PAYMENT_PLANS, GRADUATE_PAYMENT_PLANS]
     .flatMap((plans) => Object.values(plans))
     .filter((p) => p.id === planId && p.installments.count > 1)
     .map((p) => p.installments.subsequentPayment);
@@ -77,6 +87,23 @@ export function allowedInstalmentAmounts(planId: string): number[] {
 export function isValidDueAmount(due: { planId: string; dueAmount: number | string }): boolean {
   return allowedInstalmentAmounts(due.planId).includes(Number(due.dueAmount));
 }
+
+/** Plan filter options for admin reports (plan id → label). Online and Post Secondary share ids. */
+export const PLAN_FILTER_OPTIONS: [string, string][] = [
+  ["gold", "Gold (Online / Post Secondary)"],
+  ["silver", "Silver (Online / Post Secondary)"],
+  ["bronze", "Bronze (Online / Post Secondary)"],
+  ["gold-siwes", "Gold (IT & SIWES)"],
+  ["silver-siwes", "Silver (IT & SIWES)"],
+  ["bronze-siwes", "Bronze (IT & SIWES)"],
+  ...(isCategoryOffered("graduate")
+    ? ([
+        ["gold-graduate", "Gold (Graduate)"],
+        ["silver-graduate", "Silver (Graduate)"],
+        ["bronze-graduate", "Bronze (Graduate)"],
+      ] as [string, string][])
+    : []),
+];
 
 export function formatNairaFromKobo(kobo: number): string {
   return `₦${new Intl.NumberFormat("en-NG", { maximumFractionDigits: 2 }).format(kobo / 100)}`;

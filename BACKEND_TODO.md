@@ -62,6 +62,24 @@ token).
 
 Then set `NEXT_PUBLIC_ENABLE_ADMIN_TOOLS=true` and **rebuild** (it's inlined at build time).
 
+### Graduate plans: `planId` enumeration, then `NEXT_PUBLIC_ENABLE_GRADUATE_PLANS`
+
+The Graduate category uses its own plan ids so it never clashes with Online's `gold`/`silver`/`bronze`.
+Strapi rejects them today, so add these values to the **`planId` enumeration** on both content types:
+
+| Content type | Field | Add |
+|---|---|---|
+| `payment` | `planId` (enumeration) | `gold-graduate`, `silver-graduate`, `bronze-graduate` |
+| `payment-due` | `planId` (enumeration, required) | `gold-graduate`, `silver-graduate`, `bronze-graduate` |
+
+Existing values stay, so no existing records change. `enrollment.currentEducationLevel` is a plain
+string, so the new application category "Graduate" needs no change. `enrollment.selectedPlan` isn't
+written by the app.
+
+**Turn on `NEXT_PUBLIC_ENABLE_GRADUATE_PLANS` only after this is deployed** (then rebuild). Until
+then Graduate is hidden everywhere, and checkout and Record payment refuse it: a Graduate payment
+taken before the change would be charged on Paystack and then rejected by Strapi.
+
 ## Flag-gated pieces already in place
 
 | Piece | Where | Notes |
@@ -125,7 +143,7 @@ payments (and dues). Only a database constraint closes it:
 ### 2. Record the plan category
 Post Secondary plans use the same ids as Online (`gold`/`silver`/`bronze`), so a stored
 payment can't tell them apart. Add to `payment`, `payment-due` and `enrollment`:
-- `planCategory` — enumeration `online`, `siwes`, `post-secondary`.
+- `planCategory` — enumeration `online`, `siwes`, `post-secondary`, `graduate`.
 - Optional on `payment`: `paystackCustomerCode` (string) — shown on the success screen today but not stored.
 Then send `planCategory` from `verifyPlanPaymentAction` (step 5b/5c).
 

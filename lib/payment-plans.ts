@@ -263,30 +263,113 @@ export const POST_SECONDARY_PAYMENT_PLANS: Record<string, PaymentPlanConfig> = {
   },
 };
 
+/**
+ * Graduate plans. Own ids (*-graduate) so they never clash with Online's gold/silver/bronze.
+ * Features match the Online plans. `discount` is 0: it's the old "% on Discount Training Fee"
+ * figure (no longer advertised, never used to price anything, stored only as payment.planDiscount),
+ * and Graduate has no list price it's discounted from.
+ */
+export const GRADUATE_PAYMENT_PLANS: Record<string, PaymentPlanConfig> = {
+  gold: {
+    id: "gold-graduate",
+    name: "Gold Plan (Graduate)",
+    amount: 100000000, // ₦1,000,000 in kobo (one payment)
+    currency: "NGN",
+    price: "₦1,000,000.00",
+    headerBg: "bg-[#7a5c1e]",
+    cardBg: "bg-[#f5e9c8]",
+    discount: 0,
+    duration: "1 year",
+    durationMonths: 12,
+    description: "Premium graduate training package in one payment",
+    features: [
+      "Starter Package",
+      "15 months validity on both CCNA and Cybersecurity Associate certification exams vouchers.",
+      "1 year after training support.",
+      "Exit package",
+    ],
+    installments: {
+      count: 1,
+      firstPayment: 100000000,
+      subsequentPayment: 0,
+      intervalMonths: 0,
+    },
+  },
+  silver: {
+    id: "silver-graduate",
+    name: "Silver Plan (Graduate)",
+    amount: 105000000, // ₦1,050,000 in kobo (2 payments)
+    currency: "NGN",
+    price: "₦1,050,000.00",
+    headerBg: "bg-[#4a4a4a]",
+    cardBg: "bg-[#d9d9d9]",
+    discount: 0,
+    duration: "6 months",
+    durationMonths: 6,
+    description: "Graduate training package in two payments",
+    features: [
+      "15 months validity on both CCNA and Cybersecurity Associate certification exams vouchers.",
+      "1 year after training support.",
+      "Exit package",
+    ],
+    installments: {
+      count: 2,
+      firstPayment: 52500000, // ₦525,000
+      subsequentPayment: 52500000,
+      intervalMonths: 6,
+    },
+  },
+  bronze: {
+    id: "bronze-graduate",
+    name: "Bronze Plan (Graduate)",
+    amount: 120000000, // ₦1,200,000 in kobo (4 payments)
+    currency: "NGN",
+    price: "₦1,200,000.00",
+    headerBg: "bg-[#6b3a1f]",
+    cardBg: "bg-[#e8cfa8]",
+    discount: 0,
+    duration: "3 months",
+    durationMonths: 3,
+    description: "Graduate training package in four payments",
+    features: [
+      "15 months validity on both CCNA and Cybersecurity Associate certification exams vouchers.",
+      "1 year after training support.",
+      "Exit package",
+    ],
+    installments: {
+      count: 4,
+      firstPayment: 30000000, // ₦300,000
+      subsequentPayment: 30000000,
+      intervalMonths: 3,
+    },
+  },
+};
+
 // Keep PAYMENT_PLANS as alias for backward compatibility
 export const PAYMENT_PLANS = ONLINE_PAYMENT_PLANS;
+
+export type PlanType = "online" | "siwes" | "postSecondary" | "graduate";
+
+const PLANS_BY_TYPE: Record<PlanType, Record<string, PaymentPlanConfig>> = {
+  online: ONLINE_PAYMENT_PLANS,
+  siwes: SIWES_PAYMENT_PLANS,
+  postSecondary: POST_SECONDARY_PAYMENT_PLANS,
+  graduate: GRADUATE_PAYMENT_PLANS,
+};
 
 // Utility function to get plan by ID
 export function getStaticPlanById(
   planId: string,
- planType: "online" | "siwes" | "postSecondary" = "online"
+ planType: PlanType = "online"
 ): PaymentPlanConfig | null {
-  const plans = planType === "siwes"
-      ? SIWES_PAYMENT_PLANS
-      : planType === "postSecondary"
-      ? POST_SECONDARY_PAYMENT_PLANS
-      : ONLINE_PAYMENT_PLANS;
+  const plans = PLANS_BY_TYPE[planType] ?? ONLINE_PAYMENT_PLANS;
   return plans[planId] || null;
 }
 
 // Utility function to get all plans
-export function getStaticAllPlans( planType: "online" | "siwes" | "postSecondary" = "online"
+export function getStaticAllPlans( planType: PlanType = "online"
 ): PaymentPlanConfig[] {
-  const plans =  planType === "siwes"
-      ? SIWES_PAYMENT_PLANS
-      : planType === "postSecondary"
-      ? POST_SECONDARY_PAYMENT_PLANS
-      : ONLINE_PAYMENT_PLANS;
+  const plans = PLANS_BY_TYPE[planType] ?? ONLINE_PAYMENT_PLANS;
   return Object.values(plans);
 }
 
@@ -294,7 +377,7 @@ export function getStaticAllPlans( planType: "online" | "siwes" | "postSecondary
 export function calculatePlanExpiryDate(
   planId: string,
   startDate: Date = new Date(),
-   planType: "online" | "siwes" | "postSecondary" = "online"
+   planType: PlanType = "online"
 ): Date {
   const expiryDate = new Date(startDate);
   const plan = getStaticPlanById(planId.toLowerCase(), planType);
@@ -315,7 +398,7 @@ export function calculateNextPaymentDate(
   planId: string,
   startDate: Date = new Date(),
   installmentNumber: number = 2,
- planType: "online" | "siwes" | "postSecondary" = "online"
+ planType: PlanType = "online"
 ): Date {
   const nextDate = new Date(startDate);
   // const plan = PAYMENT_PLANS[planId.toLowerCase()];

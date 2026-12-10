@@ -4,7 +4,7 @@ import Payment from "@/features/auth/Payment";
 import { getAuthUser } from "@/lib/auth/get-auth-user";
 import { fetchOwnEnrollment, type OwnEnrollment } from "@/lib/payments/own-enrollment";
 import { hasPendingReference } from "@/lib/payments/pending-ref";
-import { APPLICATION_TO_PLAN_CATEGORY } from "@/lib/payments/pricing";
+import { appliedPlanCategory } from "@/lib/payments/pricing";
 import { parsePlanIntent, withPlanIntent } from "@/lib/plan-intent";
 
 export const metadata: Metadata = { title: "Choose your plan" };
@@ -32,9 +32,7 @@ export default async function PaymentPage({ searchParams }: { searchParams: Sear
   if (!lookupFailed && !enrollment) redirect(withPlanIntent("/onboarding", intent));
   if (enrollment?.isPaymentDone) redirect("/dashboard");
 
-  const appliedCategory = enrollment?.currentEducationLevel
-    ? APPLICATION_TO_PLAN_CATEGORY[enrollment.currentEducationLevel]
-    : undefined;
+  const appliedCategory = appliedPlanCategory(enrollment?.currentEducationLevel);
 
   return (
     <Payment

@@ -9,6 +9,7 @@ import { FilterBar, FilterSelect, Table } from "@/components/dashboard/table";
 import { Button } from "@/components/ui/button";
 import { downloadCsv } from "@/lib/csv";
 import { site } from "@/lib/config/site";
+import { PLAN_FILTER_OPTIONS } from "@/lib/payments/pricing";
 import { naira, shortDate } from "@/lib/student/format";
 import { printElement } from "@/lib/student/print";
 
@@ -74,12 +75,9 @@ export function RevenueSharing() {
           </label>
           <FilterSelect label="Plan" value={planId} onChange={setPlanId}>
             <option value="">All plans</option>
-            <option value="gold">Gold</option>
-            <option value="silver">Silver</option>
-            <option value="bronze">Bronze</option>
-            <option value="gold-siwes">Gold (IT & SIWES)</option>
-            <option value="silver-siwes">Silver (IT & SIWES)</option>
-            <option value="bronze-siwes">Bronze (IT & SIWES)</option>
+            {PLAN_FILTER_OPTIONS.map(([v, l]) => (
+              <option key={v} value={v}>{l}</option>
+            ))}
           </FilterSelect>
         </FilterBar>
         {loading && !report ? (

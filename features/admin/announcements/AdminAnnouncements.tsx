@@ -11,10 +11,14 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { shortDate } from "@/lib/student/format";
+import { CATEGORY_LABELS } from "@/lib/payments/pricing";
+import { isCategoryOffered } from "@/lib/plan-intent";
 import type { AnnouncementAudience, AnnouncementCategory, AnnouncementPriority } from "@/lib/types/announcement.types";
 import { useAdminMock } from "../useAdminMock";
 
-const AUDIENCE: Record<AnnouncementAudience, string> = { all: "Everyone", online: "Online Class", siwes: "IT & SIWES", "post-secondary": "Post Secondary" };
+const AUDIENCE: Record<AnnouncementAudience, string> = { all: "Everyone", ...CATEGORY_LABELS };
+// Audiences offered when writing (Graduate only with its switch on); saved ones still show their label
+const AUDIENCE_OPTIONS = (Object.keys(AUDIENCE) as AnnouncementAudience[]).filter((a) => a === "all" || isCategoryOffered(a));
 
 export function AdminAnnouncements() {
   const { data, setData, error, loading, reload } = useAdminMock(adminListAnnouncementsAction);
@@ -67,7 +71,7 @@ export function AdminAnnouncements() {
               </Select>
             </div>
             <Select aria-label="Audience" value={form.audience} onChange={(e) => setForm((f) => ({ ...f, audience: e.target.value as AnnouncementAudience }))}>
-              {Object.entries(AUDIENCE).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              {AUDIENCE_OPTIONS.map((v) => <option key={v} value={v}>{AUDIENCE[v]}</option>)}
             </Select>
             <label className="flex items-center gap-2 text-sm text-ink-2">
               <input type="checkbox" checked={form.pinned} onChange={(e) => setForm((f) => ({ ...f, pinned: e.target.checked }))} className="size-4 accent-[var(--brand)]" />

@@ -9,20 +9,13 @@ import { Button } from "@/components/ui/button";
 import { downloadCsv } from "@/lib/csv";
 import { site } from "@/lib/config/site";
 import type { PaymentData } from "@/lib/services/payment.service";
+import { PLAN_FILTER_OPTIONS } from "@/lib/payments/pricing";
 import { naira, shortDate } from "@/lib/student/format";
 import { printElement } from "@/lib/student/print";
 import { PaymentDocument, type PaymentDocumentData } from "../PaymentDocument";
 import { usePaymentHistory } from "./usePaymentHistory";
 
-const PLANS = [
-  ["", "All plans"],
-  ["gold", "Gold (Online / Post Secondary)"],
-  ["silver", "Silver (Online / Post Secondary)"],
-  ["bronze", "Bronze (Online / Post Secondary)"],
-  ["gold-siwes", "Gold (IT & SIWES)"],
-  ["silver-siwes", "Silver (IT & SIWES)"],
-  ["bronze-siwes", "Bronze (IT & SIWES)"],
-];
+const PLANS = [["", "All plans"], ...PLAN_FILTER_OPTIONS];
 
 const student = (p: PaymentData) => (p.enrollment ? `${p.enrollment.firstName} ${p.enrollment.lastName}` : p.emailAddress);
 
