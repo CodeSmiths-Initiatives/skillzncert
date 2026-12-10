@@ -15,8 +15,11 @@ export const metadata: Metadata = {
 	title: { default: site.name, template: `%s | ${site.name}` },
 	description: site.description,
 	applicationName: site.name,
+	// Sec-Concepts tiles (public/static/images/sec-mark.svg), rendered to ICO/PNG sizes.
+	// app/favicon.ico (16/32/48) is linked automatically by Next.
 	icons: {
-		icon: "/static/images/sec logo.svg",
+		icon: [{ url: "/icons/icon-32.png", type: "image/png", sizes: "32x32" }],
+		apple: { url: "/icons/apple-touch-icon.png", sizes: "180x180" },
 	},
 };
 

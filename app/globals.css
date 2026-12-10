@@ -331,6 +331,23 @@ html:has([data-surface=landing]) {
 
 /* Print one element (receipt, statement, ID card) — see lib/student/print.ts */
 @media print {
+  /* White paper whatever the theme */
+  html:has(body.printing),
+  body.printing {
+    background: #fff !important;
+    color-scheme: light !important;
+  }
+  /* Only the path to the printed element takes up space (no blank pages before or after it) */
+  body.printing > *:not(:has(.print-target)):not(.print-target),
+  body.printing *:has(.print-target) > *:not(:has(.print-target)):not(.print-target) {
+    display: none !important;
+  }
+  /* The printed element's ancestors (e.g. a centred modal) must not position or offset it */
+  body.printing *:has(.print-target) {
+    position: static !important;
+    transform: none !important;
+    animation: none !important;
+  }
   body.printing * {
     visibility: hidden !important;
   }
@@ -339,6 +356,8 @@ html:has([data-surface=landing]) {
     visibility: visible !important;
   }
   body.printing .print-target {
+    /* Base text colour from the light theme (data-theme="light" is set by printElement) */
+    color: var(--ink);
     position: absolute;
     inset: 0 auto auto 0;
     width: 100%;

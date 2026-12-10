@@ -15,3 +15,18 @@ export const NEW_FEATURES_ENABLED =
 export function requireNewFeatures(): void {
   if (!NEW_FEATURES_ENABLED) notFound();
 }
+
+/**
+ * Admin tools that need backend setup before they're safe on the live site:
+ * "Record payment" (payments page and the enrollee Payment tab) and "Add enrollee".
+ * Turn on only after the server token, sign-up settings and live email are confirmed
+ * (see "Live setup" in BACKEND_TODO.md). Edit profile is not behind this switch.
+ *
+ * Off by default. Set NEXT_PUBLIC_ENABLE_ADMIN_TOOLS=true to turn it on (rebuild needed).
+ */
+export const ADMIN_TOOLS_ENABLED =
+  process.env.NEXT_PUBLIC_ENABLE_ADMIN_TOOLS === "true";
+
+/** Shown when one of those tools is called while the switch is off. */
+export const ADMIN_TOOLS_OFF =
+  "Recording payments and adding enrollees aren't switched on yet. Ask the administrator to finish setup.";

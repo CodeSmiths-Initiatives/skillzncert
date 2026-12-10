@@ -9,6 +9,7 @@ import { naira, nairaFromKobo, shortDate } from "@/lib/student/format";
 import { FormAlert } from "@/components/form/FormAlert";
 import { MANUAL_PAYMENTS_UNAVAILABLE, type ManualPaymentReceipt } from "@/lib/payments/manual-payment";
 import { PaymentDocument, type PaymentDocumentData } from "../PaymentDocument";
+import { ADMIN_TOOLS_ENABLED } from "@/lib/config/features";
 import { RecordPayment } from "./RecordPayment";
 import { useAdminPayments, type AdminPaymentRecord, type PaymentStatus } from "./useAdminPayments";
 
@@ -66,9 +67,11 @@ export function AdminPayments({ manualPaymentsReady }: { manualPaymentsReady: bo
         sub="Completed payments and open instalments."
         actions={
           <>
-            <Button size="sm" onClick={() => { setSaved(null); if (manualPaymentsReady) setRecording(true); else setUnavailable(true); }}>
-              <Plus /> Record payment
-            </Button>
+            {ADMIN_TOOLS_ENABLED && (
+              <Button size="sm" onClick={() => { setSaved(null); if (manualPaymentsReady) setRecording(true); else setUnavailable(true); }}>
+                <Plus /> Record payment
+              </Button>
+            )}
             <Button variant="outline" size="sm" onClick={a.refresh} loading={a.refreshing}>
               {!a.refreshing && <RefreshCw />} Refresh
             </Button>
@@ -162,7 +165,7 @@ export function AdminPayments({ manualPaymentsReady }: { manualPaymentsReady: bo
         )}
       </Panel>
 
-      <RecordPayment open={recording} onClose={() => setRecording(false)} onSaved={onRecorded} />
+      {ADMIN_TOOLS_ENABLED && <RecordPayment open={recording} onClose={() => setRecording(false)} onSaved={onRecorded} />}
       <PaymentDocument doc={doc} onClose={() => setDoc(null)} />
     </div>
   );

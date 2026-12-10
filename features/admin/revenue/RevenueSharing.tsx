@@ -91,7 +91,7 @@ export function RevenueSharing() {
         ) : (
           <div id="revenue-report" className="p-5">
             <div className="mb-4 hidden print:block">
-              <BrandMark subtitle={site.partnerLine} />
+              <BrandMark subtitle={site.partnerLine} document />
               <h2 className="mt-3 text-lg font-bold">Revenue sharing report · {from || "start"} to {to || "today"}</h2>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

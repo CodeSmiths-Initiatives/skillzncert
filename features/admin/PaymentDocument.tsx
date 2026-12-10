@@ -31,7 +31,7 @@ export function PaymentDocument({ doc, onClose }: { doc: PaymentDocumentData | n
         <div className="pb-2">
           <div id="payment-document" className="rounded-xl border border-line p-5">
             <div className="flex items-start justify-between gap-3">
-              <BrandMark subtitle={site.partnerLine} />
+              <BrandMark subtitle={site.partnerLine} document />
               <span className="font-mono text-xs text-ink-3">{number}</span>
             </div>
             <h3 className="mt-4 text-lg font-bold text-ink">{doc.kind === "invoice" ? "Invoice" : "Payment receipt"}</h3>

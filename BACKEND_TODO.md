@@ -8,6 +8,60 @@ function signatures the real Strapi calls will use, and is hidden behind
 content type and permissions listed, swap the mock body of each service for the real fetch,
 then turn the flag on.
 
+## Live setup: `STRAPI_API_TOKEN` and the Authenticated role (read this first)
+
+Everything below that says "server token" uses `strapiWriteToken()` / `adminReadToken()`: they use
+`STRAPI_API_TOKEN` when it's set and **fall back to the logged-in admin's own login** when it isn't.
+So no Authenticated-role permission may be switched off until the token is **live in production**.
+
+### The token: one custom API token with exactly these permissions
+
+| Content type | Permissions | Used by |
+|---|---|---|
+| enrollment | find, findOne, update | checkout verify (mark paid + batch), manual payments, admin profile edit, admin reads |
+| payment | find, findOne, create | checkout verify, manual payments, admin reads |
+| payment-due | find, findOne, create, update | checkout verify (dues, instalments), manual payments, admin reads |
+| weekly-schedule | find, findOne, create, update | admin timetable editor (`saveBatchScheduleAction`), admin reads |
+| upload | upload | admin profile edit (replacing passport / ID / placement letter) |
+| users-permissions → user | find | Add enrollee "email already registered" check (optional) |
+| audit-log | find, findOne | admin activity log and overview |
+
+The token does **not** need `audit-log.create`: every audit entry is written with the user's own
+login (admin or student), so the entry carries their name.
+
+### Authenticated role: what must stay on
+
+| Permission | Why it must stay | Can be switched off when |
+|---|---|---|
+| enrollment.create, upload.upload | students apply (and Add enrollee applies with the new student's session) | never |
+| enrollment.update | the **student Profile page** saves with the student's own login (`update-enrollment.actions.ts`) | an owner + field policy is in place (only their own enrollment; block `isPaymentDone`, `batchName`, `selectedPlan`, `planName`, `planAmount`, `planDiscount`), or the profile save moves to the server token |
+| enrollment.find / findOne | students read their own enrollment (filtered by their user id) | an owner policy or a `/enrollments/me` route exists |
+| payment.find / payment-due.find (+ findOne) | students read their own payments and dues | an owner policy or `/me` routes exist |
+| weekly-schedule.find | students read timetables | never (timetables aren't personal) |
+| weekly-schedule.create / update | admins' timetable saves fall back to their own login while the token isn't set | the token is live in production |
+| audit-log.create | all audit entries are written with the user's own login | audit writes move to the server token |
+| users-permissions: me, user.update (own) | identity checks; account settings | never |
+
+Safe to switch off **once the token is live in production** (nothing uses them with a user's own
+login any more): `payment.create/update/delete`, `payment-due.create/update/delete`,
+`audit-log.find/findOne`, `weekly-schedule.delete`.
+
+### The admin tools switch: `NEXT_PUBLIC_ENABLE_ADMIN_TOOLS`
+
+"Record payment" (payments page and the enrollee Payment tab) and "Add enrollee" are behind
+`NEXT_PUBLIC_ENABLE_ADMIN_TOOLS` (default `false`). While it's off the buttons and the Payment tab
+are hidden and their server actions refuse with a readable message. Edit profile and the rest of
+the admin dashboard are not affected (Edit profile falls back to the admin's own login without the
+token).
+
+**Turn on after the token, sign-up settings and live email are confirmed:**
+1. `STRAPI_API_TOKEN` is set in production with the permissions in the table above
+   (Record payment also refuses on its own while the token is missing).
+2. Public register is on and email confirmation is off (Add enrollee, below).
+3. Live email works: a test forgot-password email arrives.
+
+Then set `NEXT_PUBLIC_ENABLE_ADMIN_TOOLS=true` and **rebuild** (it's inlined at build time).
+
 ## Flag-gated pieces already in place
 
 | Piece | Where | Notes |
@@ -84,15 +138,19 @@ Set it as `STRAPI_API_TOKEN` (server only). When set, the verify action uses it 
 batch count, marking paid, the payment lookup/create and the dues; otherwise it falls back
 to the student's token (today's behaviour).
 
-Once the token is in use, switch these **off for the Authenticated role**:
-- `enrollment.update` (students could otherwise set `isPaymentDone` / `batchName` themselves
-  by calling Strapi directly with their login token). If students must still edit their
-  profile (Module 6), replace it with a policy that blocks `isPaymentDone`, `batchName`,
-  `selectedPlan`, `planName`, `planAmount`, `planDiscount`.
+(The full, current token permission list is in "Live setup" at the top of this file.)
+
+Once the token is **live in production**, switch these **off for the Authenticated role**:
+- `enrollment.update` — **only after** an owner + field policy replaces it (students could
+  otherwise set `isPaymentDone` / `batchName` themselves). The student Profile page saves with
+  the student's own login, so switching it off without the policy breaks profile editing. The
+  policy: only their own enrollment, and block `isPaymentDone`, `batchName`, `selectedPlan`,
+  `planName`, `planAmount`, `planDiscount`.
 - `payment.create`, `payment.update`, `payment.delete`
 - `payment-due.create`, `payment-due.delete`
 - `payment.find` / `payment-due.find` for *all* records → restrict to the student's own
-  (`userDocumentId` = their id) with a policy or custom controller.
+  (`userDocumentId` = their id) with a policy or custom controller (don't just switch them off:
+  students read their own payments and dues with their login).
 Since Module 6, instalment payments also go through server verification
 (`startInstalmentCheckoutAction` / `verifyPlanPaymentAction`), so with the token in use you can
 also switch off `payment-due.update` for Authenticated. The token additionally needs
@@ -115,9 +173,10 @@ dashboard metrics, batch statistics, monthly trends, revenue report, free-data l
 Students' own-record reads keep their own token (filtered by their user id).
 
 Give the API token (in addition to the Module 5 write permissions) **find/findOne** on:
-`enrollment`, `payment`, `payment-due`, `audit-log`, `weekly-schedule`, and `create` on `audit-log`.
+`enrollment`, `payment`, `payment-due`, `audit-log`, `weekly-schedule` (full list: "Live setup" at
+the top). It doesn't need `audit-log.create`: audit entries are written with the user's own login.
 
-Once `STRAPI_API_TOKEN` is set, switch **off** these Authenticated-role permissions — they
+Once `STRAPI_API_TOKEN` is **live in production**, switch **off** these Authenticated-role permissions — they
 are what let any student read everyone's data directly from Strapi with their own token:
 - `enrollment` → **find** (all enrollments). Students read their own through
   `GET /api/enrollments?filters[user][id][$eq]=<me>`, so keep `find` only if you add an
@@ -128,8 +187,11 @@ are what let any student read everyone's data directly from Strapi with their ow
 - `payment-due` → **find**, **findOne**: same as payments.
 - `audit-log` → **find**, **findOne**: admins only now. Keep **create** (students' actions
   write audit entries) until audit writes also move to the server token.
-- `weekly-schedule` → keep **find** (timetables are not personal); switch off
-  **create/update/delete** (admins save through the server).
+- `weekly-schedule` → keep **find** (timetables are not personal). Admins save timetables through
+  the server with the token (`saveBatchScheduleAction`), so the token needs **create/update**;
+  Authenticated keeps **create/update** until the token is live in production (the save falls
+  back to the admin's own login without it), then they can be switched off. **delete** isn't
+  used and can be switched off.
 This is an interim fix; the proper fix is the Admin role below.
 
 ### Admin role
@@ -165,8 +227,9 @@ with `strapiWriteToken()`: `mark-paid.actions.ts`, `create-payment.actions.ts`,
   `YYYY-MM-DD` (Lagos). Online payments still send a full timestamp, which Strapi cuts to a
   date in the server's timezone; consider sending the Lagos date there too.
 - `payment.reference` unique (item 1 above) also protects manual references.
-- Token permissions: as Module 5/7 (`enrollment` find/update, `payment` find/create,
-  `payment-due` find/create/update, `audit-log` create).
+- Token permissions: see "Live setup" at the top (`enrollment` find/findOne/update, `payment`
+  find/findOne/create, `payment-due` find/findOne/create/update). Audit entries are written with the
+  admin's own login.
 
 ### Add enrollee and edit profile (Module 8b)
 Enrollees → **Add enrollee**, and the enrollee modal's **Profile** tab (Edit profile) and
