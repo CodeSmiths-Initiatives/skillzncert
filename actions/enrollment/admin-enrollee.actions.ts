@@ -28,9 +28,9 @@ import { EMPTY_FORM, WEEK_DAYS } from "@/lib/application/fields";
 import { buildEnrollmentFormData } from "@/lib/application/payload";
 import { formatPhone, normalisePhone } from "@/lib/application/phone";
 import { fileError } from "@/lib/application/validation";
-import { NEW_FEATURES_ENABLED } from "@/lib/config/features";
+import { ADMIN_TOOLS_ENABLED, ADMIN_TOOLS_OFF, NEW_FEATURES_ENABLED } from "@/lib/config/features";
 import { fetchOwnEnrollment } from "@/lib/payments/own-enrollment";
-import { strapiWriteToken } from "@/lib/payments/strapi-token";
+import { hasServerToken, strapiWriteToken } from "@/lib/payments/strapi-token";
 import { requestPasswordReset } from "@/lib/services/auth.service";
 import { submitEnrollment } from "@/lib/services/enrollment.service";
 import { fetchSessions, saveSemesterRecords } from "@/lib/services/semester.service";
@@ -241,7 +241,14 @@ export async function adminUpdateEnrolleeAction(documentId: unknown, fd: FormDat
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       console.error("[admin enrollee] update", res.status, json?.error?.message, json?.error?.details);
-      if (res.status === 401 || res.status === 403) return { ok: false, message: "Strapi didn't allow this change. Ask the administrator to check the server token's permissions." };
+      if (res.status === 401 || res.status === 403) {
+        return {
+          ok: false,
+          message: hasServerToken()
+            ? "Strapi didn't allow this change. Ask the administrator to check the server token's permissions."
+            : "Strapi didn't allow this change. Ask the administrator to check that admin accounts can update enrollments.",
+        };
+      }
       return { ok: false, message: strapiFieldsMessage(json?.error?.details, "We couldn't save the changes. Check the details and try again.") };
     }
     updated = (await fetchRaw(documentId, token)) ?? current;
@@ -337,6 +344,7 @@ async function register(username: string, email: string): Promise<Registered> {
 export async function adminCreateEnrolleeAction(fd: FormData): Promise<Result<AddEnrolleeResult>> {
   const guard = await requireAdmin();
   if (!guard.ok) return { ok: false, message: guard.message };
+  if (!ADMIN_TOOLS_ENABLED) return { ok: false, message: ADMIN_TOOLS_OFF };
   if (!(fd instanceof FormData)) return { ok: false, message: "Please fill in the form and try again." };
 
   const email = String(fd.get("email") ?? "").trim().toLowerCase();

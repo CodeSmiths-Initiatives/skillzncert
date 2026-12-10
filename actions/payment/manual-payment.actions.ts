@@ -10,6 +10,7 @@
 import { revalidatePath } from "next/cache";
 import { logAuditAction } from "@/actions/audit/audit.actions";
 import { requireAdmin } from "@/lib/auth/guards";
+import { ADMIN_TOOLS_ENABLED, ADMIN_TOOLS_OFF } from "@/lib/config/features";
 import {
   CHANNEL_REF_MAX,
   CHANNEL_REF_MIN,
@@ -133,6 +134,7 @@ function modeOf(s: Snapshot): ManualPaymentContext["mode"] {
 export async function getManualPaymentContextAction(enrollmentDocumentId: unknown): Promise<Result<ManualPaymentContext>> {
   const guard = await requireAdmin();
   if (!guard.ok) return { ok: false, message: guard.message };
+  if (!ADMIN_TOOLS_ENABLED) return { ok: false, message: ADMIN_TOOLS_OFF };
   if (!hasServerToken()) return { ok: false, message: MANUAL_PAYMENTS_UNAVAILABLE };
   if (typeof enrollmentDocumentId !== "string" || !DOC_ID.test(enrollmentDocumentId)) {
     return { ok: false, message: "Choose a student first." };
@@ -216,6 +218,7 @@ async function newManualReference(code: string, token: string): Promise<string> 
 export async function recordManualPaymentAction(input: RecordManualPaymentInput): Promise<Result<ManualPaymentReceipt>> {
   const guard = await requireAdmin();
   if (!guard.ok) return { ok: false, message: guard.message };
+  if (!ADMIN_TOOLS_ENABLED) return { ok: false, message: ADMIN_TOOLS_OFF };
   if (!hasServerToken()) return { ok: false, message: MANUAL_PAYMENTS_UNAVAILABLE };
 
   const submitToken = clean(input?.submitToken, 64);

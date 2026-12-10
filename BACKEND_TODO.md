@@ -46,6 +46,22 @@ Safe to switch off **once the token is live in production** (nothing uses them w
 login any more): `payment.create/update/delete`, `payment-due.create/update/delete`,
 `audit-log.find/findOne`, `weekly-schedule.delete`.
 
+### The admin tools switch: `NEXT_PUBLIC_ENABLE_ADMIN_TOOLS`
+
+"Record payment" (payments page and the enrollee Payment tab) and "Add enrollee" are behind
+`NEXT_PUBLIC_ENABLE_ADMIN_TOOLS` (default `false`). While it's off the buttons and the Payment tab
+are hidden and their server actions refuse with a readable message. Edit profile and the rest of
+the admin dashboard are not affected (Edit profile falls back to the admin's own login without the
+token).
+
+**Turn on after the token, sign-up settings and live email are confirmed:**
+1. `STRAPI_API_TOKEN` is set in production with the permissions in the table above
+   (Record payment also refuses on its own while the token is missing).
+2. Public register is on and email confirmation is off (Add enrollee, below).
+3. Live email works: a test forgot-password email arrives.
+
+Then set `NEXT_PUBLIC_ENABLE_ADMIN_TOOLS=true` and **rebuild** (it's inlined at build time).
+
 ## Flag-gated pieces already in place
 
 | Piece | Where | Notes |

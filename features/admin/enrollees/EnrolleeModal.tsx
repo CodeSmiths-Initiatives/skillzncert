@@ -12,6 +12,7 @@ import { RecordPaymentBody } from "@/features/admin/payments/RecordPayment";
 import type { EnrolleeProfile } from "@/lib/application/admin-enrollee";
 import { STATE_LABELS } from "@/lib/application/fields";
 import { formatPhone } from "@/lib/application/phone";
+import { ADMIN_TOOLS_ENABLED } from "@/lib/config/features";
 import { site } from "@/lib/config/site";
 import { nairaFromKobo, shortDate, studentNumber } from "@/lib/student/format";
 import { printElement } from "@/lib/student/print";
@@ -118,7 +119,8 @@ function ProfileView({ p, onEdit }: { p: EnrolleeProfile; onEdit: () => void }) 
 type Loaded = { documentId: string; profile?: EnrolleeProfile; error?: string };
 
 function EnrolleeBody({ documentId, initialTab, onChanged, onClose }: { documentId: string; initialTab: EnrolleeTab; onChanged: () => void; onClose: () => void }) {
-  const [tab, setTab] = useState<EnrolleeTab>(initialTab);
+  // With the admin tools switched off there's no Payment tab (recording payments is one of them)
+  const [tab, setTab] = useState<EnrolleeTab>(ADMIN_TOOLS_ENABLED ? initialTab : "profile");
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -143,11 +145,11 @@ function EnrolleeBody({ documentId, initialTab, onChanged, onClose }: { document
 
   return (
     <div className="pb-2">
-      <Tabs tab={tab} onTab={switchTab} />
+      {ADMIN_TOOLS_ENABLED && <Tabs tab={tab} onTab={switchTab} />}
       {notice && <div className="mb-4"><FormAlert tone="success">{notice}</FormAlert></div>}
 
-      <div role="tabpanel" id={`enrollee-panel-${tab}`} aria-labelledby={`enrollee-tab-${tab}`}>
-        {tab === "profile" ? (
+      <div {...(ADMIN_TOOLS_ENABLED ? { role: "tabpanel", id: `enrollee-panel-${tab}`, "aria-labelledby": `enrollee-tab-${tab}` } : {})}>
+        {tab === "profile" || !ADMIN_TOOLS_ENABLED ? (
           current?.error ? (
             <FormAlert>{current.error}</FormAlert>
           ) : !current?.profile ? (
@@ -185,7 +187,7 @@ function EnrolleeBody({ documentId, initialTab, onChanged, onClose }: { document
   );
 }
 
-/** Enrollee details with Profile (view / edit) and Payment (record a manual payment) tabs. */
+/** Enrollee details with Profile (view / edit) and Payment (record a manual payment, admin tools switch only) tabs. */
 export function EnrolleeModal({
   documentId,
   initialTab = "profile",

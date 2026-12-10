@@ -7,6 +7,7 @@ import { FilterBar, FilterSelect, Pagination, SearchField, Table } from "@/compo
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { formatPhone } from "@/lib/application/phone";
+import { ADMIN_TOOLS_ENABLED } from "@/lib/config/features";
 import { downloadCsv } from "@/lib/csv";
 import type { EnrolleeData } from "@/lib/services/enrollment.service";
 import { shortDate } from "@/lib/student/format";
@@ -62,7 +63,7 @@ export function AdminEnrollees() {
         sub="Everyone who has applied, with payment and batch status."
         actions={
           <>
-            <Button size="sm" onClick={() => { setAdded(null); setAdding(true); }}><UserPlus /> Add enrollee</Button>
+            {ADMIN_TOOLS_ENABLED && <Button size="sm" onClick={() => { setAdded(null); setAdding(true); }}><UserPlus /> Add enrollee</Button>}
             <Button variant="outline" size="sm" onClick={exportCsv} disabled={a.enrollees.length === 0}><Download /> Export page (CSV)</Button>
             <Button variant="outline" size="sm" onClick={a.refresh} loading={a.refreshing}>{!a.refreshing && <RefreshCw />} Refresh</Button>
           </>
@@ -130,10 +131,12 @@ export function AdminEnrollees() {
         )}
       </Panel>
 
-      <Modal isOpen={adding} onClose={() => setAdding(false)} title="Add enrollee" size="md">
-        <p className="mb-4 text-sm text-ink-2">Register a student who signed up at the office or by phone. They get an email to set their password.</p>
-        <EnrolleeForm mode="add" onAdded={onAdded} onCancel={() => setAdding(false)} />
-      </Modal>
+      {ADMIN_TOOLS_ENABLED && (
+        <Modal isOpen={adding} onClose={() => setAdding(false)} title="Add enrollee" size="md">
+          <p className="mb-4 text-sm text-ink-2">Register a student who signed up at the office or by phone. They get an email to set their password.</p>
+          <EnrolleeForm mode="add" onAdded={onAdded} onCancel={() => setAdding(false)} />
+        </Modal>
+      )}
 
       <EnrolleeModal documentId={selected?.documentId ?? null} initialTab={selected?.tab} onClose={() => setSelected(null)} onChanged={a.refresh} />
     </div>
