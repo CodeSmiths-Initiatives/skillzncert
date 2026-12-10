@@ -87,7 +87,9 @@ export function Plans() {
                           {best && (
                             <span className={cx("badge")}>
                               <GraduationCap size={13} aria-hidden />
-                              Includes starter package
+                              {/* One of the two shows, by card width (landing.module.css) */}
+                              <span className={cx("bfull")}>Includes starter package</span>
+                              <span className={cx("bshort")}>Starter package</span>
                             </span>
                           )}
                         </div>

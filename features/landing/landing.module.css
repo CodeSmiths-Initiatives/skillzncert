@@ -560,7 +560,17 @@
 .gold .medal{background:linear-gradient(145deg,#f7d774,#c9972b)}
 .silver .medal{background:linear-gradient(145deg,#dfe5ea,#8f9aa3)}
 .bronze .medal{background:linear-gradient(145deg,#f0b98c,#a8632f)}
-.plan .badge{display:inline-flex;align-items:center;gap:6px;background:var(--brand);color:#fff;font-size:11.5px;font-weight:800;letter-spacing:.04em;padding:6px 11px;border-radius:999px;text-transform:uppercase;white-space:nowrap}
+.plan .badge{display:inline-flex;align-items:center;gap:6px;min-width:0;background:var(--brand);color:#fff;font-size:11.5px;font-weight:800;letter-spacing:.04em;padding:6px 11px;border-radius:999px;text-transform:uppercase}
+.plan .badge svg{flex:none}
+.plan .badge .bshort{display:none}
+.medal{flex:none}
+/* Cards too narrow for the full badge next to the medal (tablets): the short label, no icon.
+   Older browsers without container queries wrap the full label instead (min-width:0 above). */
+.phd{container-type:inline-size}
+@container (width < 293px) {
+  .plan .badge .bfull,.plan .badge svg{display:none}
+  .plan .badge .bshort{display:inline}
+}
 .plan .badge.red{background:var(--red)}
 .plan h3{position:relative;z-index:1;font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:#4a4f57;margin-top:18px}
 .price{position:relative;z-index:1;display:flex;align-items:baseline;gap:2px;font-size:clamp(34px,3.3vw,44px);font-weight:800;color:var(--ink);margin:6px 0 2px;white-space:nowrap;letter-spacing:-.02em}
