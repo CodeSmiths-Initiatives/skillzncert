@@ -835,7 +835,17 @@ export interface ApiPaymentDuePaymentDue extends Struct.CollectionTypeSchema {
     paymentDocumentId: Schema.Attribute.String;
     paymentReference: Schema.Attribute.String;
     planId: Schema.Attribute.Enumeration<
-      ['gold', 'silver', 'bronze', 'gold-siwes', 'silver-siwes', 'bronze-siwes']
+      [
+        'gold',
+        'silver',
+        'bronze',
+        'gold-siwes',
+        'silver-siwes',
+        'bronze-siwes',
+        'gold-graduate',
+        'silver-graduate',
+        'bronze-graduate',
+      ]
     > &
       Schema.Attribute.Required;
     planName: Schema.Attribute.String & Schema.Attribute.Required;
@@ -895,7 +905,17 @@ export interface ApiPaymentPayment extends Struct.CollectionTypeSchema {
     planAmount: Schema.Attribute.Decimal;
     planDiscount: Schema.Attribute.Integer;
     planId: Schema.Attribute.Enumeration<
-      ['gold', 'silver', 'bronze', 'gold-siwes', 'silver-siwes', 'bronze-siwes']
+      [
+        'gold',
+        'silver',
+        'bronze',
+        'gold-siwes',
+        'silver-siwes',
+        'bronze-siwes',
+        'gold-graduate',
+        'silver-graduate',
+        'bronze-graduate',
+      ]
     >;
     planName: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;

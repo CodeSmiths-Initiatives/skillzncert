@@ -60,7 +60,10 @@
         "bronze",
         "gold-siwes",
         "silver-siwes",
-        "bronze-siwes"
+        "bronze-siwes",
+        "gold-graduate",
+        "silver-graduate",
+        "bronze-graduate"
       ],
       "required": false
     },
