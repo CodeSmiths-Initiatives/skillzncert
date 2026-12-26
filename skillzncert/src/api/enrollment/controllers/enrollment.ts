@@ -3,10 +3,93 @@
  */
 
 import { factories } from "@strapi/strapi";
+import { findOwn, getCaller, hasFullAccess, ownsRecord } from "../../../utils/access";
+
+const UID = "api::enrollment.enrollment";
+
+/** Set by the server after a verified payment, never by a student. */
+const PROTECTED_FIELDS = [
+  "user",
+  "isPaymentDone",
+  "batchName",
+  "selectedPlan",
+  "planName",
+  "planAmount",
+  "planDiscount",
+  "payments",
+  "payment_dues",
+];
+
+const FILE_FIELDS = ["passport", "schoolIdCard", "placementLetter"];
+
+/** Files are sent by id, so make sure a student isn't attaching another student's document. */
+async function usesSomeoneElsesFile(data: any, enrollmentId?: number): Promise<boolean> {
+  for (const field of FILE_FIELDS) {
+    const value = data[field];
+    if (value === undefined || value === null) continue;
+    const id = Number(value);
+    if (!Number.isInteger(id)) return true;
+    const file: any = await strapi.db
+      .query("plugin::upload.file")
+      .findOne({ where: { id }, populate: ["related"] });
+    if (!file) return true;
+    const related: any[] = file.related ?? [];
+    if (related.some((r) => r.__type !== UID || r.id !== enrollmentId)) return true;
+  }
+  return false;
+}
 
 export default factories.createCoreController(
   "api::enrollment.enrollment",
   ({ strapi }) => ({
+    async find(ctx) {
+      if (hasFullAccess(ctx)) return super.find(ctx);
+      if (getCaller(ctx) === "guest") return ctx.unauthorized("Please log in to continue.");
+
+      // The frontend sends filters[user]; ours replaces it, so students don't need user.find
+      const { user: _user, ...filters } = (ctx.query.filters ?? {}) as Record<string, unknown>;
+      ctx.query = { ...ctx.query, filters } as any;
+      return findOwn(this, UID, ctx, { user: { id: ctx.state.user.id } });
+    },
+
+    async findOne(ctx) {
+      if (hasFullAccess(ctx)) return super.findOne(ctx);
+      if (getCaller(ctx) === "guest") return ctx.unauthorized("Please log in to continue.");
+      if (!(await ownsRecord(UID, ctx.params.id, { user: { id: ctx.state.user.id } }))) {
+        return ctx.notFound("Application not found.");
+      }
+      return super.findOne(ctx);
+    },
+
+    async update(ctx) {
+      if (hasFullAccess(ctx)) return super.update(ctx);
+      if (getCaller(ctx) === "guest") return ctx.unauthorized("Please log in to continue.");
+
+      const own = await strapi.db.query(UID).findOne({
+        select: ["id"],
+        where: { documentId: ctx.params.id, user: { id: ctx.state.user.id } },
+      });
+      if (!own) return ctx.notFound("Application not found.");
+
+      const data = ctx.request.body?.data;
+      if (!data || typeof data !== "object") {
+        return ctx.badRequest("There are no changes to save.");
+      }
+      if (PROTECTED_FIELDS.some((field) => field in data)) {
+        return ctx.forbidden("Payment, plan and batch details can only be changed by Skillz'n'Cert.");
+      }
+      if (await usesSomeoneElsesFile(data, own.id)) {
+        return ctx.badRequest("Please upload your documents again.");
+      }
+      return super.update(ctx);
+    },
+
+    async delete(ctx) {
+      return hasFullAccess(ctx)
+        ? super.delete(ctx)
+        : ctx.forbidden("Please contact Skillz'n'Cert to remove an application.");
+    },
+
     async create(ctx) {
       const user = ctx.state.user;
 
@@ -26,8 +109,20 @@ export default factories.createCoreController(
         return ctx.badRequest("Enrollment already exists for this user");
       }
 
+      const data = ctx.request.body?.data;
+      if (!data || typeof data !== "object") {
+        return ctx.badRequest("The application details are missing.");
+      }
+
+      if (!hasFullAccess(ctx)) {
+        for (const field of PROTECTED_FIELDS) delete data[field];
+        if (await usesSomeoneElsesFile(data)) {
+          return ctx.badRequest("Please upload your documents again.");
+        }
+      }
+
       // 🔐 Attach user securely
-      ctx.request.body.data.user = user.id;
+      data.user = user.id;
 
       // Create enrollment
       const response = await super.create(ctx);
