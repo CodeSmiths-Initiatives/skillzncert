@@ -27,6 +27,8 @@ export function cleanApplicationFields(data: Record<string, any>): string | null
     if (data[field] === "") delete data[field];
   }
 
+  if (typeof data.referralCode === "string") data.referralCode = data.referralCode.trim();
+
   if ("preferredDays" in data) {
     let days = data.preferredDays;
     if (typeof days === "string") days = days.split(",").map((d) => d.trim()).filter(Boolean);

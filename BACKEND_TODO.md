@@ -355,10 +355,12 @@ automatically). An approved change is used from the next delivery; the applicati
 `numberForData` is left unchanged. Service: `lib/services/free-data.service.ts`.
 
 ### Referrals
-- **Service:** `lib/services/referral.service.ts` — `fetchReferralSummary(token, userId, username)`
-- **Types:** `lib/types/referral.types.ts` — `ReferralSummary`, `Referral`
-- **Strapi:** on `user` or `enrollment`: `myReferralCode` (string, unique, generated on enrolment). Referred students are enrollments whose existing `referralCode` equals it. Expose a custom endpoint `GET /api/referrals/me` returning masked names (first name + initial), joined date and paid status — never full records.
-- **Permissions:** Authenticated: the custom `me` endpoint only.
+
+**Done** (new-features module 6). `enrollment.myReferralCode` (unique, e.g. `SNC-ADEO4821`) is
+made by Strapi when a student applies (or on their first visit for older applications); students
+can't set or change it. `GET /api/referrals/me` returns the student's own code and the people whose
+`referralCode` matches (any letter case), as first name + initial, join date and paid/applied only.
+Service: `lib/services/referral.service.ts`.
 
 ### Support tickets
 

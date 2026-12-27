@@ -235,6 +235,11 @@
     },
     "hybridDaysUpdatedAt": {
       "type": "datetime"
+    },
+    "myReferralCode": {
+      "type": "string",
+      "unique": true,
+      "maxLength": 20
     }
   }
 }

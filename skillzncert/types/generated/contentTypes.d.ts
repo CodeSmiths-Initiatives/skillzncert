@@ -913,6 +913,11 @@ export interface ApiEnrollmentEnrollment extends Struct.CollectionTypeSchema {
       'api::enrollment.enrollment'
     > &
       Schema.Attribute.Private;
+    myReferralCode: Schema.Attribute.String &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 20;
+      }>;
     netacadId: Schema.Attribute.String;
     numberForData: Schema.Attribute.String &
       Schema.Attribute.Required &

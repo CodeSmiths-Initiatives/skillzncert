@@ -32,6 +32,8 @@ export const AUTHENTICATED_FEATURE_PERMISSIONS: string[] = [
   'api::batch-change-request.batch-change-request.update',
   'api::hybrid-plan.hybrid-plan.find',
   'api::hybrid-plan.hybrid-plan.update',
+  // Referrals: only the student's own code and masked names
+  'api::referral.referral.me',
 ];
 
 export async function grantFeaturePermissions(strapi: any) {

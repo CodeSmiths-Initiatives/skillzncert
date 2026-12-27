@@ -302,10 +302,62 @@ async function classTimes(strapi) {
   process.env.ADMIN_USER_IDS = '1';
 }
 
+async function referrals(strapi) {
+  console.log('\nModule 6: referrals');
+  const service = loadWebsiteService('lib/services/referral.service.ts');
+  const lola = await makeUser(strapi, 'lola');
+  const musa = await makeUser(strapi, 'musa');
+  const ngozi = await makeUser(strapi, 'ngozi');
+  const ola = await makeUser(strapi, 'ola');
+  const apply = async (u, firstName, lastName, extra = {}) => {
+    const made = await api(u.jwt, 'POST', '/enrollments', { data: { firstName, lastName, phoneNumber: '8012345678', numberForData: '8012345678', passport: (await makeFile(strapi, `p${u.id}`)).id, schoolIdCard: (await makeFile(strapi, `c${u.id}`)).id, ...extra } });
+    if (made.status >= 300) throw new Error(`test setup: ${made.message}`);
+    return made.json.data;
+  };
+
+  let r = await api(ola.jwt, 'GET', '/referrals/me');
+  check('a student without an application gets a readable message', r.status === 400 && /application/.test(r.message), `${r.status} ${r.message}`);
+
+  const lolaEnrollment = await apply(lola, 'Lola', 'Bakare', { myReferralCode: 'SNC-FREE0001' });
+  const stored = await strapi.db.query('api::enrollment.enrollment').findOne({ where: { documentId: lolaEnrollment.documentId } });
+  check('applying gives the student their own code', /^SNC-LOLA\d{4}$/.test(stored.myReferralCode), stored.myReferralCode);
+  check("a student can't choose their own code", stored.myReferralCode !== 'SNC-FREE0001', stored.myReferralCode);
+  const code = stored.myReferralCode;
+
+  r = await api(lola.jwt, 'PUT', `/enrollments/${lolaEnrollment.documentId}`, { data: { myReferralCode: 'SNC-MINE0001' } });
+  check("a student can't change their code later", r.status === 403, r.status);
+
+  await apply(musa, 'Musa', 'Danjuma', { referralCode: code.toLowerCase() });
+  const ngoziE = await apply(ngozi, 'Ngozi', 'Eze', { referralCode: ` ${code}` });
+  await strapi.db.query('api::enrollment.enrollment').update({ where: { documentId: ngoziE.documentId }, data: { isPaymentDone: true, referralCode: code } });
+
+  if (!service) {
+    console.log('  (website packages not installed: skipping the website service checks)');
+    return;
+  }
+  const summary = await service.fetchReferralSummary(lola.jwt, lola.id, 'lola');
+  check('the student sees their own code', summary.code === code, summary.code);
+  check('people who used the code are listed, in any letter case', summary.referrals.length === 2, summary.referrals.length);
+  check('names are shortened to first name and initial', summary.referrals.map((x) => x.name).sort().join() === 'Musa D.,Ngozi E.', summary.referrals.map((x) => x.name).join());
+  check('paid and applied are shown', summary.referrals.find((x) => x.name === 'Ngozi E.')?.status === 'paid' && summary.referrals.find((x) => x.name === 'Musa D.')?.status === 'applied', JSON.stringify(summary.referrals));
+  check('nothing else about them is shared', summary.referrals.every((x) => Object.keys(x).sort().join() === 'id,joinedAt,name,status'), JSON.stringify(summary.referrals[0]));
+  const musaSummary = await service.fetchReferralSummary(musa.jwt, musa.id, 'musa');
+  check("another student gets their own code and list", musaSummary.code !== code && musaSummary.referrals.length === 0, JSON.stringify(musaSummary));
+
+  // An older application from before referrals existed gets a code on its first visit
+  await strapi.db.query('api::enrollment.enrollment').update({ where: { documentId: ngoziE.documentId }, data: { myReferralCode: null } });
+  const late = await service.fetchReferralSummary(ngozi.jwt, ngozi.id, 'ngozi');
+  check('older applications get a code on their first visit', /^SNC-NGOZ\d{4}$/.test(late.code), late.code);
+  check('and keep the same code after that', (await service.fetchReferralSummary(ngozi.jwt, ngozi.id, 'ngozi')).code === late.code, 'changed');
+  r = await api(null, 'GET', '/referrals/me');
+  check("a visitor can't use referrals", r.status === 401 || r.status === 403, r.status);
+}
+
 runTests(async (strapi) => {
   await applicationFields(strapi);
   await announcements(strapi);
   await supportTickets(strapi);
   await freeData(strapi);
   await classTimes(strapi);
+  await referrals(strapi);
 });

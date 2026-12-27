@@ -5,6 +5,7 @@
 import { factories } from "@strapi/strapi";
 import { findOwn, getCaller, hasFullAccess, ownsRecord } from "../../../utils/access";
 import { cleanApplicationFields } from "../../../utils/application-fields";
+import { referralCodeFor } from "../../../utils/referral-code";
 
 const UID = "api::enrollment.enrollment";
 
@@ -18,6 +19,7 @@ const PROTECTED_FIELDS = [
   "planAmount",
   "planDiscount",
   "timeBatch",
+  "myReferralCode",
   "payments",
   "payment_dues",
 ];
@@ -136,6 +138,14 @@ export default factories.createCoreController(
 
       // Create enrollment
       const response = await super.create(ctx);
+
+      // Their own code to share (shown on the Refer a friend page)
+      try {
+        const created = await strapi.db.query(UID).findOne({ where: { user: { id: user.id } } });
+        if (created && !created.myReferralCode) await referralCodeFor(strapi, created);
+      } catch (codeError) {
+        strapi.log.warn(`[referrals] Code not created yet, will retry on first visit: ${codeError}`);
+      }
 
       // 📧 Send enrollment confirmation email
       try {
