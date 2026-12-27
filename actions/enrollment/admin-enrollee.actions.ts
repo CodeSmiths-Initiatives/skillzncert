@@ -424,8 +424,8 @@ export async function adminCreateEnrolleeAction(fd: FormData): Promise<Result<Ad
 
   if (NEW_FEATURES_ENABLED) {
     try {
-      const token = adminReadToken(guard.token);
-      await saveSemesterRecords(token, [newRecord(userId, new Date().toISOString(), await fetchSessions(token), startingSemester, guard.user.username)]);
+      // Semester data is saved with the admin's own login (the server token doesn't cover it)
+      await saveSemesterRecords(guard.token, [newRecord(userId, new Date().toISOString(), await fetchSessions(guard.token), startingSemester, guard.user.username)]);
     } catch (error) {
       console.error("[admin enrollee] starting semester", error);
     }

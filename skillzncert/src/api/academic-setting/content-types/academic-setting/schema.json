@@ -1,0 +1,21 @@
+{
+  "kind": "singleType",
+  "collectionName": "academic_settings",
+  "info": {
+    "singularName": "academic-setting",
+    "pluralName": "academic-settings",
+    "displayName": "Academic Settings",
+    "description": "How semesters and promotion work"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "attributes": {
+    "lengthMonths": { "type": "integer", "default": 3 },
+    "graceDays": { "type": "integer", "default": 0, "min": 0, "max": 60 },
+    "holdUntilPaid": { "type": "boolean", "default": true },
+    "requireNote": { "type": "boolean", "default": false },
+    "showToStudents": { "type": "boolean", "default": true },
+    "notify": { "type": "boolean", "default": true }
+  }
+}

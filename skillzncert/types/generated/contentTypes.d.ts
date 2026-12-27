@@ -459,6 +459,83 @@ export interface ApiAboutAbout extends Struct.SingleTypeSchema {
   };
 }
 
+export interface ApiAcademicSessionAcademicSession
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'academic_sessions';
+  info: {
+    description: 'An academic year (e.g. 2026/2027) with its four semesters';
+    displayName: 'Academic Session';
+    pluralName: 'academic-sessions';
+    singularName: 'academic-session';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    isCurrent: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    key: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::academic-session.academic-session'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    semesters: Schema.Attribute.JSON & Schema.Attribute.Required;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiAcademicSettingAcademicSetting
+  extends Struct.SingleTypeSchema {
+  collectionName: 'academic_settings';
+  info: {
+    description: 'How semesters and promotion work';
+    displayName: 'Academic Settings';
+    pluralName: 'academic-settings';
+    singularName: 'academic-setting';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    graceDays: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 60;
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<0>;
+    holdUntilPaid: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    lengthMonths: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<3>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::academic-setting.academic-setting'
+    > &
+      Schema.Attribute.Private;
+    notify: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    publishedAt: Schema.Attribute.DateTime;
+    requireNote: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    showToStudents: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiAnnouncementReadAnnouncementRead
   extends Struct.CollectionTypeSchema {
   collectionName: 'announcement_reads';
@@ -1285,6 +1362,59 @@ export interface ApiPaymentPayment extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiSemesterRecordSemesterRecord
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'semester_records';
+  info: {
+    description: "A student's current semester and every move (promotion, correction)";
+    displayName: 'Semester Record';
+    pluralName: 'semester-records';
+    singularName: 'semester-record';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    completedAt: Schema.Attribute.DateTime;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    enrolledAt: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    history: Schema.Attribute.JSON;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::semester-record.semester-record'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    semester: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 4;
+          min: 1;
+        },
+        number
+      >;
+    session: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 9;
+      }>;
+    since: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    status: Schema.Attribute.Enumeration<['active', 'completed']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'active'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    user: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+  };
+}
+
 export interface ApiSupportTicketSupportTicket
   extends Struct.CollectionTypeSchema {
   collectionName: 'support_tickets';
@@ -1967,6 +2097,8 @@ declare module '@strapi/strapi' {
       'admin::transfer-token-permission': AdminTransferTokenPermission;
       'admin::user': AdminUser;
       'api::about.about': ApiAboutAbout;
+      'api::academic-session.academic-session': ApiAcademicSessionAcademicSession;
+      'api::academic-setting.academic-setting': ApiAcademicSettingAcademicSetting;
       'api::announcement-read.announcement-read': ApiAnnouncementReadAnnouncementRead;
       'api::announcement.announcement': ApiAnnouncementAnnouncement;
       'api::article.article': ApiArticleArticle;
@@ -1982,6 +2114,7 @@ declare module '@strapi/strapi' {
       'api::individual-schedule.individual-schedule': ApiIndividualScheduleIndividualSchedule;
       'api::payment-due.payment-due': ApiPaymentDuePaymentDue;
       'api::payment.payment': ApiPaymentPayment;
+      'api::semester-record.semester-record': ApiSemesterRecordSemesterRecord;
       'api::support-ticket.support-ticket': ApiSupportTicketSupportTicket;
       'api::test.test': ApiTestTest;
       'api::ticket-message.ticket-message': ApiTicketMessageTicketMessage;

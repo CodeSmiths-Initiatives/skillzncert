@@ -381,44 +381,19 @@ without `setBy`. The admin actions use the admin's own login for these calls (th
 permissions don't include this type). Service: `lib/services/individual-schedule.service.ts`.
 
 ### Semesters and promotion (Module 8d)
-- **Service:** `lib/services/semester.service.ts` — `fetchSessions`, `saveSession`, `deleteSession`,
-  `setCurrentSession`, `fetchSemesterSettings`, `saveSemesterSettings`, `fetchSemesterRecords`,
-  `fetchSemesterRecord(token, userId)`, `saveSemesterRecords` (all take the token first).
-- **Rules:** `lib/semester/semesters.ts` — due = a semester has ended (plus grace days) since the
-  student last moved; instalments needed for semester s = ceil(s × parts / 4) (Gold 1, Silver 1 per
-  2 semesters, Bronze 1 per semester); "cleared" = the next semester (or, in Semester 4, the whole
-  plan) is paid; promoting from Semester 4 marks Completed; undo removes the latest move only (never
-  the starting semester; a wrong one is corrected with "Set semester", recorded as a `set`).
-  Fee progress always comes from the **real** payments and dues (`feeProgressFrom`).
-- **Actions:** admin `actions/admin/semester.actions.ts` (flag + `requireAdmin()`; promotion
-  re-reads students, fees and settings on the server); student `getMySemesterAction` (own record only,
-  without who moved them). Add enrollee sends `startingSemester` (flag on).
-- **UI:** `/dashboard/semesters` (admin, sidebar count of students due), Settings → Academic,
-  student Overview semester card (only when "Show semesters to students" is on).
-- **Strapi content types / fields:**
-  - `api::academic-session.academic-session` — `name` (string, unique, `YYYY/YYYY`), `semesters`
-    (repeatable component `semester-dates`: `number` 1–4, `start` date, `end` date; exactly 4),
-    `isCurrent` (boolean; only one true — enforce in a lifecycle hook).
-  - `api::academic-setting.academic-setting` (single type) — `semesterLengthMonths` (integer 3|4|6),
-    `graceDays` (integer 0–60), `holdUntilPaid`, `requireNote`, `showToStudents`, `notifyStudents` (booleans).
-  - On `enrollment`: `semester` (integer 1–4, default 1), `semesterStatus` (enum `active|completed`),
-    `semesterSince` (datetime), `semesterSession` (string or relation to academic-session),
-    `completedAt` (datetime).
-  - `api::semester-move.semester-move` — `enrollment` (relation), `from` (integer), `to` (string:
-    `1`–`4` or `completed`), `kind` (enum `start|promote|set`: `start` = the starting placement from
-    Add enrollee / transfers, never undoable; `set` = an admin correction via "Set semester", note
-    required), `note` (string ≤120), `by` (relation to user), `notified` (boolean), `createdAt`. Undo
-    deletes the latest move (refused for `start`) and restores the enrollment fields in one request
-    (custom route), so the two can't disagree.
-- **Permissions:** Authenticated: read **own** enrollment semester fields and own semester-moves,
-  read academic sessions and the `showToStudents` flag; nothing else. Admin role / server token:
-  full on all four.
-- **Notifications (not built):** "Notify students" only records `notified: true` on each move. Real
-  messages need a sender: an email template ("You've moved up to Semester N" / "You've completed the
-  programme"), sent from a `semester-move` afterCreate lifecycle hook when `notifyStudents` is on, or
-  an in-portal announcement to that student. Nothing is sent today.
-- **Notes:** promoting many students should be one bulk request in a transaction; add an audit entry
-  per promotion and undo once it's real.
+
+**Done** (new-features module 8), shaped like the service the admin pages already use:
+- `academic-session` (key `YYYY/YYYY` unique, semesters json ×4, isCurrent). Staff save with
+  `POST /api/academic-sessions/save` and pick the current one with `POST /api/academic-sessions/current`;
+  exactly one is current; the current or last one can't be deleted. Strapi adds the 2026/2027
+  session on first start so the calendar is never empty.
+- `academic-setting` single type (lengthMonths 3/4/6, graceDays 0–60, holdUntilPaid, requireNote,
+  showToStudents, notify). Defaults apply until staff save.
+- `semester-record`, one per student (semester 1–4, status, since, session, completedAt,
+  enrolledAt, history json of moves). Staff save with `POST /api/semester-records/bulk` in one
+  transaction (a promotion never half-applies); students read only their own, without who moved them.
+The promote / undo / set rules stay in `lib/semester/semesters.ts`. Admin calls use the admin's
+own login. Not built: notification emails ("Notify students" is still only recorded on each move).
 
 ## Other Module 6 items
 

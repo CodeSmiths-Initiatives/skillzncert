@@ -1,0 +1,23 @@
+{
+  "kind": "collectionType",
+  "collectionName": "semester_records",
+  "info": {
+    "singularName": "semester-record",
+    "pluralName": "semester-records",
+    "displayName": "Semester Record",
+    "description": "A student's current semester and every move (promotion, correction)"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "attributes": {
+    "user": { "type": "relation", "relation": "manyToOne", "target": "plugin::users-permissions.user" },
+    "semester": { "type": "integer", "required": true, "min": 1, "max": 4 },
+    "status": { "type": "enumeration", "enum": ["active", "completed"], "default": "active", "required": true },
+    "since": { "type": "datetime", "required": true },
+    "session": { "type": "string", "maxLength": 9 },
+    "completedAt": { "type": "datetime" },
+    "enrolledAt": { "type": "datetime", "required": true },
+    "history": { "type": "json" }
+  }
+}

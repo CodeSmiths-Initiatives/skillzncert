@@ -38,7 +38,35 @@ export const AUTHENTICATED_FEATURE_PERMISSIONS: string[] = [
   'api::individual-schedule.individual-schedule.find',
   'api::individual-schedule.individual-schedule.bulk',
   'api::individual-schedule.individual-schedule.delete',
+  // Semesters: everyone reads sessions and settings, students their own record; staff change them
+  'api::academic-session.academic-session.find',
+  'api::academic-session.academic-session.save',
+  'api::academic-session.academic-session.makeCurrent',
+  'api::academic-session.academic-session.delete',
+  'api::academic-setting.academic-setting.find',
+  'api::academic-setting.academic-setting.update',
+  'api::semester-record.semester-record.find',
+  'api::semester-record.semester-record.bulk',
 ];
+
+/** The first academic session, so the Semesters page has a calendar from day one (staff edit it). */
+export async function ensureFirstSession(strapi: any) {
+  const UID = 'api::academic-session.academic-session';
+  if ((await strapi.db.query(UID).count({})) > 0) return;
+  await strapi.documents(UID).create({
+    data: {
+      key: '2026/2027',
+      isCurrent: true,
+      semesters: [
+        { start: '2026-06-01', end: '2026-08-31' },
+        { start: '2026-09-01', end: '2026-11-30' },
+        { start: '2026-12-01', end: '2027-02-28' },
+        { start: '2027-03-01', end: '2027-05-31' },
+      ],
+    },
+  });
+  strapi.log.info('[semesters] Added the 2026/2027 session (edit its dates on the Academic settings page)');
+}
 
 export async function grantFeaturePermissions(strapi: any) {
   const role = await strapi.db

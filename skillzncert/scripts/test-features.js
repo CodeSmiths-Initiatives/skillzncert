@@ -409,6 +409,86 @@ async function personalSchedules(strapi) {
   process.env.ADMIN_USER_IDS = '1';
 }
 
+async function semesters(strapi) {
+  console.log('\nModule 8: semesters and promotion');
+  const perms = ['api::semester-record.semester-record.find', 'api::academic-session.academic-session.save'];
+  check('Strapi gives students these permissions by itself', perms.every((p) => strapi.bootPermissions.has(p)), 'missing');
+  const staff = await makeUser(strapi, 'staff8');
+  process.env.ADMIN_USER_IDS = String(staff.id);
+  const ruth = await makeUser(strapi, 'ruth');
+  const sola = await makeUser(strapi, 'sola');
+  const service = loadWebsiteService('lib/services/semester.service.ts');
+  const rules = loadWebsiteService('lib/semester/semesters.ts');
+  if (!service || !rules) {
+    console.log('  (website packages not installed: skipping the website service checks)');
+    return;
+  }
+
+  let sessions = await service.fetchSessions(ruth.jwt);
+  check('there is a first session from day one, and it is current', sessions.current === '2026/2027' && sessions.list[0].semesters.length === 4, JSON.stringify(sessions).slice(0, 80));
+  let r = await api(ruth.jwt, 'POST', '/academic-sessions/save', { data: { key: '2027/2028', semesters: sessions.list[0].semesters, makeCurrent: true } });
+  check("a student can't change sessions", r.status === 403, r.status);
+
+  const next = [
+    { start: '2027-06-01', end: '2027-08-31' }, { start: '2027-09-01', end: '2027-11-30' },
+    { start: '2027-12-01', end: '2028-02-29' }, { start: '2028-03-01', end: '2028-05-31' },
+  ];
+  sessions = await service.saveSession(staff.jwt, { key: '2027/2028', semesters: next }, false);
+  check('staff can add a session without changing the current one', sessions.list.length === 2 && sessions.current === '2026/2027', JSON.stringify(sessions.current));
+  sessions = await service.setCurrentSession(staff.jwt, '2027/2028');
+  const currents = await strapi.db.query('api::academic-session.academic-session').count({ where: { isCurrent: true } });
+  check('making one current leaves exactly one current', sessions.current === '2027/2028' && currents === 1, `${currents} current`);
+  r = await api(staff.jwt, 'POST', '/academic-sessions/save', { data: { key: '2028/2030', semesters: next } });
+  check('a badly named session gets a readable message', r.status === 400 && /consecutive years/.test(r.message), `${r.status} ${r.message}`);
+  r = await api(staff.jwt, 'POST', '/academic-sessions/save', { data: { key: '2028/2029', semesters: [next[1], next[0], next[2], next[3]] } });
+  check('overlapping semesters get a readable message', r.status === 400 && /must start after/.test(r.message), `${r.status} ${r.message}`);
+  const currentDoc = (await strapi.db.query('api::academic-session.academic-session').findOne({ where: { isCurrent: true } })).documentId;
+  r = await api(staff.jwt, 'DELETE', `/academic-sessions/${currentDoc}`);
+  check("the current session can't be deleted", r.status === 400 && /current session/.test(r.message), `${r.status} ${r.message}`);
+  sessions = await service.deleteSession(staff.jwt, '2026/2027');
+  check('another session can be deleted', sessions.list.length === 1 && sessions.current === '2027/2028', JSON.stringify(sessions.list.map((x) => x.key)));
+
+  let settings = await service.fetchSemesterSettings(ruth.jwt);
+  check('settings start at the defaults', settings.lengthMonths === 3 && settings.showToStudents === true && settings.holdUntilPaid === true, JSON.stringify(settings));
+  r = await api(ruth.jwt, 'PUT', '/academic-setting', { data: { ...settings, showToStudents: false } });
+  check("a student can't change the settings", r.status === 403, r.status);
+  await service.saveSemesterSettings(staff.jwt, { ...settings, graceDays: 7, requireNote: true });
+  settings = await service.fetchSemesterSettings(ruth.jwt);
+  check('staff can save the settings and students see them', settings.graceDays === 7 && settings.requireNote === true, JSON.stringify(settings));
+  r = await api(staff.jwt, 'PUT', '/academic-setting', { data: { ...settings, lengthMonths: 5 } });
+  check('a wrong semester length gets a readable message', r.status === 400 && /3, 4 or 6/.test(r.message), `${r.status} ${r.message}`);
+
+  // The website's own rules: a new record, promoted, saved, read back, then undone
+  const start = rules.newRecord(ruth.id, '2027-06-15T09:00:00.000Z', sessions, 1, 'staff8');
+  const startSola = rules.newRecord(sola.id, '2027-06-15T09:00:00.000Z', sessions, 2, 'staff8');
+  await service.saveSemesterRecords(staff.jwt, [start, startSola]);
+  const promoted = rules.promote(start, 'staff8', 'End of semester 1', true, '2027/2028', '2027-09-02T09:00:00.000Z');
+  await service.saveSemesterRecords(staff.jwt, [promoted]);
+  const count = await strapi.db.query('api::semester-record.semester-record').count({});
+  check('saving again replaces the record, never duplicates it', count === 2, `${count} records`);
+  const mine = await service.fetchSemesterRecord(ruth.jwt, ruth.id);
+  check('a promoted student reads Semester 2 with the history', mine?.semester === 2 && mine.history.length === promoted.history.length, JSON.stringify(mine).slice(0, 100));
+  check("a student doesn't see who moved them", mine.history.every((h) => h.by === ''), JSON.stringify(mine.history));
+  r = await api(ruth.jwt, 'GET', '/semester-records');
+  check("a student can't see other students' records", r.json?.data?.length === 1, r.json?.data?.length);
+  r = await api(ruth.jwt, 'POST', '/semester-records/bulk', { data: { records: [{ ...promoted, semester: 4 }] } });
+  check("a student can't change their own semester", r.status === 403, r.status);
+
+  const all = await service.fetchSemesterRecords(staff.jwt);
+  check('staff see every record with its student', all.get(ruth.id)?.semester === 2 && all.get(sola.id)?.semester === 2, JSON.stringify([...all.keys()]));
+  check('staff still see who moved them', all.get(ruth.id).history.some((h) => h.by === 'staff8'), 'hidden');
+  const undone = rules.undoLatest(all.get(ruth.id), sessions);
+  await service.saveSemesterRecords(staff.jwt, [undone]);
+  check('undoing the promotion is saved', (await service.fetchSemesterRecord(ruth.jwt, ruth.id))?.semester === 1, 'not undone');
+
+  r = await api(staff.jwt, 'POST', '/semester-records/bulk', { data: { records: [{ ...promoted, semester: 3 }, { ...startSola, userId: 99999 }] } });
+  check('a save with an unknown student is refused', r.status === 400 && /don't have an account/.test(r.message), `${r.status} ${r.message}`);
+  check('and changes nobody', (await service.fetchSemesterRecord(ruth.jwt, ruth.id))?.semester === 1, 'changed');
+  r = await api(staff.jwt, 'POST', '/semester-records/bulk', { data: { records: [{ ...promoted, semester: 9 }] } });
+  check('a semester outside 1–4 is refused', r.status === 400 && /between 1 and 4/.test(r.message), `${r.status} ${r.message}`);
+  process.env.ADMIN_USER_IDS = '1';
+}
+
 runTests(async (strapi) => {
   await applicationFields(strapi);
   await announcements(strapi);
@@ -417,4 +497,5 @@ runTests(async (strapi) => {
   await classTimes(strapi);
   await referrals(strapi);
   await personalSchedules(strapi);
+  await semesters(strapi);
 });
