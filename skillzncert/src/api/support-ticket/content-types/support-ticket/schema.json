@@ -1,0 +1,22 @@
+{
+  "kind": "collectionType",
+  "collectionName": "support_tickets",
+  "info": {
+    "singularName": "support-ticket",
+    "pluralName": "support-tickets",
+    "displayName": "Support Ticket",
+    "description": "A student's support request"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "attributes": {
+    "user": { "type": "relation", "relation": "manyToOne", "target": "plugin::users-permissions.user" },
+    "subject": { "type": "string", "required": true, "minLength": 3, "maxLength": 120 },
+    "category": { "type": "enumeration", "enum": ["payment", "class", "account", "data", "other"], "required": true },
+    "status": { "type": "enumeration", "enum": ["open", "answered", "resolved"], "default": "open", "required": true },
+    "studentName": { "type": "string", "maxLength": 120 },
+    "studentEmail": { "type": "email" },
+    "messages": { "type": "relation", "relation": "oneToMany", "target": "api::ticket-message.ticket-message", "mappedBy": "ticket" }
+  }
+}

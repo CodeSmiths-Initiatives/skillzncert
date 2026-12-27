@@ -355,10 +355,13 @@ see only their own read marks. The Authenticated-role permissions are added by S
 - **Permissions:** Authenticated: the custom `me` endpoint only.
 
 ### Support tickets
-- **Service:** `lib/services/support-ticket.service.ts` — `fetchTickets`, `createTicket`, `replyToTicket`
-- **Types:** `lib/types/support.types.ts` — `SupportTicket`, `TicketMessage`, `TicketCategory`, `TicketStatus`
-- **Strapi:** `api::support-ticket.support-ticket` — `user` (relation), `subject` (string ≤120), `category` (enum `payment|class|account|data|other`), `status` (enum `open|answered|resolved`). `api::ticket-message.ticket-message` — `ticket` (relation), `from` (enum `student|support`), `body` (text ≤2000), `author` (relation to user).
-- **Permissions:** Authenticated: create/find own tickets and messages (policy on `user`). Admin: full (Module 7 support inbox).
+
+**Done** (new-features module 3). Strapi: `support-ticket` (user, subject, category, status,
+studentName, studentEmail) and `ticket-message` (ticket, from, body, author). Students open
+tickets and reply to their own (`POST /api/support-tickets/:id/reply`); staff see all, reply as
+support and change the status. The owner and who wrote each message come from the login, never
+the request. Messages can't be read or written directly. Service:
+`lib/services/support-ticket.service.ts`. Not built yet: `assignedTo` and `internalNote`.
 
 ### Individual class schedules (Module 8c)
 - **Service:** `lib/services/individual-schedule.service.ts` — `fetchIndividualSchedules(token)`,

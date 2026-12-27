@@ -116,7 +116,57 @@ async function announcements(strapi) {
   process.env.ADMIN_USER_IDS = '1';
 }
 
+async function supportTickets(strapi) {
+  console.log('\nModule 3: support tickets');
+  const perms = ['find', 'create', 'reply'].map((a) => `api::support-ticket.support-ticket.${a}`);
+  check('Strapi gives students the ticket permissions by itself', perms.every((p) => strapi.bootPermissions.has(p)), 'missing');
+
+  const staff = await makeUser(strapi, 'staff3');
+  process.env.ADMIN_USER_IDS = String(staff.id);
+  const fola = await makeUser(strapi, 'fola');
+  const gbenga = await makeUser(strapi, 'gbenga');
+
+  let r = await api(null, 'POST', '/support-tickets', { data: { subject: 'Hello there', category: 'other', message: 'Anybody here to help?' } });
+  check("a visitor can't open a ticket", r.status === 401 || r.status === 403, r.status);
+  r = await api(fola.jwt, 'POST', '/support-tickets', { data: { subject: 'Hi', category: 'other', message: 'short' } });
+  check('a too-short ticket gets a readable message', r.status === 400 && /subject/.test(r.message), `${r.status} ${r.message}`);
+
+  const service = loadWebsiteService('lib/services/support-ticket.service.ts');
+  if (!service) {
+    console.log('  (website packages not installed: skipping the website service checks)');
+    return;
+  }
+  const t1 = await service.createTicket(fola.jwt, fola.id, { subject: 'Free data not received', category: 'data', message: 'My December data bundle has not arrived yet.' });
+  check('a student can open a ticket', t1.status === 'open' && t1.messages.length === 1 && t1.messages[0].from === 'student', JSON.stringify(t1).slice(0, 100));
+  check("the ticket carries the student's name and email", t1.studentName === 'fola' && t1.studentEmail === 'fola@example.com', `${t1.studentName} ${t1.studentEmail}`);
+  await service.createTicket(gbenga.jwt, gbenga.id, { subject: 'Payment question', category: 'payment', message: 'Can I change from Silver to Gold?' });
+
+  check('a student sees only their own tickets', (await service.fetchTickets(fola.jwt, fola.id)).length === 1, 'saw more');
+  check("a student can't reply to someone else's ticket", (await service.replyToTicket(gbenga.jwt, gbenga.id, t1.id, 'Hijack')) === null, 'allowed');
+  r = await api(gbenga.jwt, 'GET', `/support-tickets/${t1.id}`);
+  check("a student can't open someone else's ticket", r.status === 404, r.status);
+  r = await api(fola.jwt, 'POST', `/support-tickets/${t1.id}/reply`, { data: { message: 'Pretending to be support', from: 'support' } });
+  check("a student can't reply as support", r.json?.data?.messages?.at(-1)?.from === 'student', JSON.stringify(r.json?.data?.messages?.at(-1)));
+  r = await api(fola.jwt, 'PUT', `/support-tickets/${t1.id}`, { data: { status: 'resolved' } });
+  check("a student can't change the status", r.status === 403, r.status);
+  r = await api(fola.jwt, 'GET', '/ticket-messages');
+  check("a student can't read messages directly", r.status === 403, r.status);
+
+  const inbox = await service.listAllTickets(staff.jwt);
+  check('staff see every ticket in the inbox', inbox.length === 2, inbox.length);
+  check('the inbox knows which student each ticket is from', inbox.find((t) => t.id === t1.id)?.userId === fola.id, 'missing');
+  const answered = await service.adminReplyToTicket(staff.jwt, fola.id, t1.id, 'Sorry about that, it has been sent now.');
+  check("staff replies show as support and mark it answered", answered?.status === 'answered' && answered.messages.at(-1)?.from === 'support', answered?.status);
+  const back = await service.replyToTicket(fola.jwt, fola.id, t1.id, 'Received, thank you!');
+  check('a student reply reopens the ticket, messages stay in order', back?.status === 'open' && back.messages.map((m) => m.from).join() === 'student,student,support,student', back?.messages.map((m) => m.from).join());
+  const resolved = await service.setTicketStatus(staff.jwt, fola.id, t1.id, 'resolved');
+  check('staff can resolve a ticket', resolved?.status === 'resolved', resolved?.status);
+  check('a missing ticket is handled', (await service.setTicketStatus(staff.jwt, fola.id, 'nope', 'resolved')) === null, 'threw');
+  process.env.ADMIN_USER_IDS = '1';
+}
+
 runTests(async (strapi) => {
   await applicationFields(strapi);
   await announcements(strapi);
+  await supportTickets(strapi);
 });

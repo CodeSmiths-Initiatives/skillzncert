@@ -14,6 +14,12 @@ export const AUTHENTICATED_FEATURE_PERMISSIONS: string[] = [
   'api::announcement.announcement.delete',
   'api::announcement-read.announcement-read.find',
   'api::announcement-read.announcement-read.create',
+  // Support tickets: students their own, staff all (checked in the controller)
+  'api::support-ticket.support-ticket.find',
+  'api::support-ticket.support-ticket.findOne',
+  'api::support-ticket.support-ticket.create',
+  'api::support-ticket.support-ticket.update',
+  'api::support-ticket.support-ticket.reply',
 ];
 
 export async function grantFeaturePermissions(strapi: any) {

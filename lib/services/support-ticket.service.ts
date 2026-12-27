@@ -1,89 +1,87 @@
 import "server-only";
-/* eslint-disable @typescript-eslint/no-unused-vars -- mock services keep the real call signature (token) */
-import type { SupportTicket, TicketCategory } from "@/lib/types/support.types";
-import { allEntries, daysAgo, mockId, userStore } from "./mock-store";
-import type { TicketStatus } from "@/lib/types/support.types";
+/* eslint-disable @typescript-eslint/no-unused-vars -- keeps the call signatures the actions already use */
+import type { SupportTicket, TicketCategory, TicketStatus } from "@/lib/types/support.types";
+import { isNotFound, strapi, strapiAll } from "./strapi";
 
 /**
- * MOCK — support tickets. Future Strapi: /api/support-tickets (+ messages), student sees
- * only their own; admins see all (Module 7 inbox). See BACKEND_TODO.md.
+ * Support tickets in Strapi (/api/support-tickets). Students see only their own; staff see all.
+ * Who wrote a message and who owns a ticket come from the login on the Strapi side.
  */
-function seed(): SupportTicket[] {
-  return [
-    {
-      id: "tkt_seed",
-      subject: "Free data",
-      category: "data",
-      status: "resolved",
-      createdAt: daysAgo(6),
-      updatedAt: daysAgo(5),
-      messages: [
-        { id: "m1", from: "student", body: "My first data bundle arrived. Thank you!", at: daysAgo(6) },
-        { id: "m2", from: "support", body: "Glad to hear it! Enjoy your classes.", at: daysAgo(5) },
-      ],
-    },
-  ];
-}
+type MessageRow = { documentId: string; from: "student" | "support"; body: string; createdAt: string };
+type TicketRow = {
+  documentId: string;
+  subject: string;
+  category: TicketCategory;
+  status: TicketStatus;
+  studentName?: string | null;
+  studentEmail?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  user?: { id: number } | null;
+  messages?: MessageRow[];
+};
 
-export async function fetchTickets(_token: string, userId: number): Promise<SupportTicket[]> {
-  return [...userStore("tickets", userId, seed)].sort((a, b) => +new Date(b.updatedAt) - +new Date(a.updatedAt));
-}
-
-export async function createTicket(
-  _token: string,
-  userId: number,
-  input: { subject: string; category: TicketCategory; message: string },
-  student?: { name: string; email: string }
-): Promise<SupportTicket> {
-  const now = new Date().toISOString();
-  const ticket: SupportTicket = {
-    id: mockId("tkt"),
-    subject: input.subject,
-    category: input.category,
-    status: "open",
-    createdAt: now,
-    updatedAt: now,
-    messages: [{ id: mockId("m"), from: "student", body: input.message, at: now }],
-    studentName: student?.name,
-    studentEmail: student?.email,
+const view = (t: TicketRow): SupportTicket => {
+  const messages = [...(t.messages ?? [])]
+    .sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt))
+    .map((m) => ({ id: m.documentId, from: m.from, body: m.body, at: m.createdAt }));
+  return {
+    id: t.documentId,
+    subject: t.subject,
+    category: t.category,
+    status: t.status,
+    createdAt: t.createdAt,
+    updatedAt: messages.at(-1)?.at && messages.at(-1)!.at > t.updatedAt ? messages.at(-1)!.at : t.updatedAt,
+    messages,
+    studentName: t.studentName ?? undefined,
+    studentEmail: t.studentEmail ?? undefined,
   };
-  userStore("tickets", userId, seed).unshift(ticket);
+};
+
+const newestFirst = (a: SupportTicket, b: SupportTicket) => +new Date(b.updatedAt) - +new Date(a.updatedAt);
+
+async function one(token: string, path: string, body: unknown, method = "POST"): Promise<SupportTicket | null> {
+  try {
+    const json = await strapi<{ data: TicketRow }>(token, path, { method, body: { data: body } });
+    return view(json.data);
+  } catch (error) {
+    if (isNotFound(error)) return null;
+    throw error;
+  }
+}
+
+export async function fetchTickets(token: string, _userId: number): Promise<SupportTicket[]> {
+  return (await strapiAll<TicketRow>(token, "/support-tickets")).map(view).sort(newestFirst);
+}
+
+/** The student's name and email are taken from their login by Strapi. */
+export async function createTicket(
+  token: string,
+  _userId: number,
+  input: { subject: string; category: TicketCategory; message: string },
+  _student?: { name: string; email: string }
+): Promise<SupportTicket> {
+  const ticket = await one(token, "/support-tickets", input);
+  if (!ticket) throw new Error("ticket not created");
   return ticket;
 }
 
-export async function replyToTicket(_token: string, userId: number, ticketId: string, message: string): Promise<SupportTicket | null> {
-  const t = userStore("tickets", userId, seed).find((x) => x.id === ticketId);
-  if (!t) return null;
-  const now = new Date().toISOString();
-  t.messages.push({ id: mockId("m"), from: "student", body: message, at: now });
-  t.status = "open";
-  t.updatedAt = now;
-  return t;
+export async function replyToTicket(token: string, _userId: number, ticketId: string, message: string): Promise<SupportTicket | null> {
+  return one(token, `/support-tickets/${encodeURIComponent(ticketId)}/reply`, { message });
 }
 
-/* ---- Admin (Module 7 support inbox): same store as the student side ---- */
+/* ---- Admin (support inbox) ---- */
 export type InboxTicket = SupportTicket & { userId: number };
 
-export async function listAllTickets(_token: string): Promise<InboxTicket[]> {
-  return allEntries<SupportTicket[]>("tickets")
-    .flatMap(([userId, tickets]) => tickets.map((t) => ({ ...t, userId })))
-    .sort((a, b) => +new Date(b.updatedAt) - +new Date(a.updatedAt));
+export async function listAllTickets(token: string): Promise<InboxTicket[]> {
+  const rows = await strapiAll<TicketRow>(token, "/support-tickets");
+  return rows.map((t) => ({ ...view(t), userId: t.user?.id ?? 0 })).sort(newestFirst);
 }
 
-export async function adminReplyToTicket(_token: string, userId: number, ticketId: string, message: string): Promise<SupportTicket | null> {
-  const t = userStore("tickets", userId, seed).find((x) => x.id === ticketId);
-  if (!t) return null;
-  const now = new Date().toISOString();
-  t.messages.push({ id: mockId("m"), from: "support", body: message, at: now });
-  t.status = "answered";
-  t.updatedAt = now;
-  return t;
+export async function adminReplyToTicket(token: string, _userId: number, ticketId: string, message: string): Promise<SupportTicket | null> {
+  return one(token, `/support-tickets/${encodeURIComponent(ticketId)}/reply`, { message });
 }
 
-export async function setTicketStatus(_token: string, userId: number, ticketId: string, status: TicketStatus): Promise<SupportTicket | null> {
-  const t = userStore("tickets", userId, seed).find((x) => x.id === ticketId);
-  if (!t) return null;
-  t.status = status;
-  t.updatedAt = new Date().toISOString();
-  return t;
+export async function setTicketStatus(token: string, _userId: number, ticketId: string, status: TicketStatus): Promise<SupportTicket | null> {
+  return one(token, `/support-tickets/${encodeURIComponent(ticketId)}`, { status }, "PUT");
 }
