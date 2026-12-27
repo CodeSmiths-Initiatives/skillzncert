@@ -353,6 +353,62 @@ async function referrals(strapi) {
   check("a visitor can't use referrals", r.status === 401 || r.status === 403, r.status);
 }
 
+async function personalSchedules(strapi) {
+  console.log('\nModule 7: personal class schedules');
+  check('Strapi gives students these permissions by itself', strapi.bootPermissions.has('api::individual-schedule.individual-schedule.find'), 'missing');
+  const staff = await makeUser(strapi, 'staff7');
+  process.env.ADMIN_USER_IDS = String(staff.id);
+  const ope = await makeUser(strapi, 'ope');
+  const pelumi = await makeUser(strapi, 'pelumi');
+  const service = loadWebsiteService('lib/services/individual-schedule.service.ts');
+  const week = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+  const days = week.map((day, i) => ({ day, off: i > 2, start: '09:00', end: '12:00', mode: i === 1 ? 'in-person' : 'online' }));
+  const entry = (u, extra = {}) => ({
+    userId: u.id, enrollmentDocumentId: `doc-${u.username}`, studentName: u.username, email: `${u.username}@example.com`, batchName: 'Batch 1',
+    days, from: null, until: null, reason: 'Works shifts', baseTimetable: 'morning', groupLabel: null, updatedAt: '', updatedBy: 'staff7', ...extra,
+  });
+
+  let r = await api(ope.jwt, 'POST', '/individual-schedules/bulk', { data: { schedules: [entry(ope)] } });
+  check("a student can't set their own schedule", r.status === 403, r.status);
+  r = await api(ope.jwt, 'POST', '/individual-schedules', { data: entry(ope) });
+  check("the plain create route can't be used", r.status === 403, r.status);
+  if (!service) {
+    console.log('  (website packages not installed: skipping the website service checks)');
+    return;
+  }
+
+  const saved = await service.saveIndividualSchedules(staff.jwt, [entry(ope), entry(pelumi, { groupLabel: 'Batch 1' })]);
+  check('staff can save schedules for several students at once', saved.length === 2, saved.length);
+  const again = await service.saveIndividualSchedules(staff.jwt, [entry(ope, { reason: 'New shift pattern' })]);
+  const count = await strapi.db.query('api::individual-schedule.individual-schedule').count({});
+  check('saving again replaces the schedule, never duplicates it', again[0].reason === 'New shift pattern' && count === 2, `${count} records`);
+
+  const mine = await service.fetchMyIndividualSchedule(ope.jwt, ope.id);
+  check('a student sees their own schedule', mine?.reason === 'New shift pattern' && mine.days[1].mode === 'in-person', JSON.stringify(mine).slice(0, 80));
+  check("a student doesn't see who set it", !mine?.updatedBy, mine?.updatedBy);
+  r = await api(ope.jwt, 'GET', '/individual-schedules');
+  check("a student can't see other students' schedules", r.json?.data?.length === 1, r.json?.data?.length);
+  check('staff see every schedule with its student', (await service.fetchIndividualSchedules(staff.jwt)).map((s) => s.userId).sort().join() === [ope.id, pelumi.id].sort().join(), 'wrong');
+
+  const bad = async (name, extra, expect) => {
+    const res = await api(staff.jwt, 'POST', '/individual-schedules/bulk', { data: { schedules: [entry(pelumi, { reason: 'unchanged' }), entry(ope, extra)] } });
+    check(name, res.status === 400 && expect.test(res.message), `${res.status} ${res.message}`);
+  };
+  await bad('a class ending before it starts is refused', { days: days.map((d, i) => (i === 0 ? { ...d, end: '08:00' } : d)) }, /end time after/);
+  await bad('an end date before the start date is refused', { from: '2027-02-10', until: '2027-02-01' }, /on or after/);
+  await bad('a schedule with no class days is refused', { days: days.map((d) => ({ ...d, off: true })) }, /at least one class day/);
+  await bad('a student without an account is refused', { userId: 99999 }, /don't have an account/);
+  const pelumiNow = await service.fetchMyIndividualSchedule(pelumi.jwt, pelumi.id);
+  check('a refused save changes nobody, not even the valid ones', pelumiNow?.reason === 'Works shifts', pelumiNow?.reason);
+
+  check('staff can remove a schedule', (await service.removeIndividualSchedule(staff.jwt, ope.id)) === true, 'failed');
+  check('removing it again is handled', (await service.removeIndividualSchedule(staff.jwt, ope.id)) === false, 'threw');
+  check('the student no longer has one', (await service.fetchMyIndividualSchedule(ope.jwt, ope.id)) === null, 'still there');
+  r = await api(pelumi.jwt, 'DELETE', `/individual-schedules/${saved[1] ? (await strapi.db.query('api::individual-schedule.individual-schedule').findOne({})).documentId : 'x'}`);
+  check("a student can't remove a schedule", r.status === 403, r.status);
+  process.env.ADMIN_USER_IDS = '1';
+}
+
 runTests(async (strapi) => {
   await applicationFields(strapi);
   await announcements(strapi);
@@ -360,4 +416,5 @@ runTests(async (strapi) => {
   await freeData(strapi);
   await classTimes(strapi);
   await referrals(strapi);
+  await personalSchedules(strapi);
 });

@@ -1,0 +1,27 @@
+{
+  "kind": "collectionType",
+  "collectionName": "individual_schedules",
+  "info": {
+    "singularName": "individual-schedule",
+    "pluralName": "individual-schedules",
+    "displayName": "Individual Schedule",
+    "description": "A personal timetable that replaces a student's batch timetable"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "attributes": {
+    "user": { "type": "relation", "relation": "manyToOne", "target": "plugin::users-permissions.user" },
+    "enrollmentDocumentId": { "type": "string" },
+    "studentName": { "type": "string", "maxLength": 160 },
+    "email": { "type": "string", "maxLength": 160 },
+    "batchName": { "type": "string", "maxLength": 40 },
+    "days": { "type": "json", "required": true },
+    "from": { "type": "date" },
+    "until": { "type": "date" },
+    "reason": { "type": "string", "maxLength": 80 },
+    "baseTimetable": { "type": "enumeration", "enum": ["morning", "noon", "evening"] },
+    "groupLabel": { "type": "string", "maxLength": 40 },
+    "setBy": { "type": "string", "maxLength": 120 }
+  }
+}

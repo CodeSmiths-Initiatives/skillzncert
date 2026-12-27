@@ -34,6 +34,10 @@ export const AUTHENTICATED_FEATURE_PERMISSIONS: string[] = [
   'api::hybrid-plan.hybrid-plan.update',
   // Referrals: only the student's own code and masked names
   'api::referral.referral.me',
+  // Personal class schedules: students read their own, staff save and remove
+  'api::individual-schedule.individual-schedule.find',
+  'api::individual-schedule.individual-schedule.bulk',
+  'api::individual-schedule.individual-schedule.delete',
 ];
 
 export async function grantFeaturePermissions(strapi: any) {

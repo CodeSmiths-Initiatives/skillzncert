@@ -1072,6 +1072,68 @@ export interface ApiHybridPlanHybridPlan extends Struct.SingleTypeSchema {
   };
 }
 
+export interface ApiIndividualScheduleIndividualSchedule
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'individual_schedules';
+  info: {
+    description: "A personal timetable that replaces a student's batch timetable";
+    displayName: 'Individual Schedule';
+    pluralName: 'individual-schedules';
+    singularName: 'individual-schedule';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    baseTimetable: Schema.Attribute.Enumeration<['morning', 'noon', 'evening']>;
+    batchName: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    days: Schema.Attribute.JSON & Schema.Attribute.Required;
+    email: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 160;
+      }>;
+    enrollmentDocumentId: Schema.Attribute.String;
+    from: Schema.Attribute.Date;
+    groupLabel: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 40;
+      }>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::individual-schedule.individual-schedule'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    reason: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 80;
+      }>;
+    setBy: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 120;
+      }>;
+    studentName: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 160;
+      }>;
+    until: Schema.Attribute.Date;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    user: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+  };
+}
+
 export interface ApiPaymentDuePaymentDue extends Struct.CollectionTypeSchema {
   collectionName: 'payment_dues';
   info: {
@@ -1917,6 +1979,7 @@ declare module '@strapi/strapi' {
       'api::enrollment.enrollment': ApiEnrollmentEnrollment;
       'api::global.global': ApiGlobalGlobal;
       'api::hybrid-plan.hybrid-plan': ApiHybridPlanHybridPlan;
+      'api::individual-schedule.individual-schedule': ApiIndividualScheduleIndividualSchedule;
       'api::payment-due.payment-due': ApiPaymentDuePaymentDue;
       'api::payment.payment': ApiPaymentPayment;
       'api::support-ticket.support-ticket': ApiSupportTicketSupportTicket;
