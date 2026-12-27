@@ -4,6 +4,7 @@
 
 import { factories } from "@strapi/strapi";
 import { findOwn, getCaller, hasFullAccess, ownsRecord } from "../../../utils/access";
+import { cleanApplicationFields } from "../../../utils/application-fields";
 
 const UID = "api::enrollment.enrollment";
 
@@ -62,6 +63,11 @@ export default factories.createCoreController(
     },
 
     async update(ctx) {
+      const changes = ctx.request.body?.data;
+      if (changes && typeof changes === "object") {
+        const problem = cleanApplicationFields(changes);
+        if (problem) return ctx.badRequest(problem);
+      }
       if (hasFullAccess(ctx)) return super.update(ctx);
       if (getCaller(ctx) === "guest") return ctx.unauthorized("Please log in to continue.");
 
@@ -113,6 +119,9 @@ export default factories.createCoreController(
       if (!data || typeof data !== "object") {
         return ctx.badRequest("The application details are missing.");
       }
+
+      const problem = cleanApplicationFields(data);
+      if (problem) return ctx.badRequest(problem);
 
       if (!hasFullAccess(ctx)) {
         for (const field of PROTECTED_FIELDS) delete data[field];

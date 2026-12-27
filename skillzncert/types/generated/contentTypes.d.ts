@@ -636,22 +636,28 @@ export interface ApiEnrollmentEnrollment extends Struct.CollectionTypeSchema {
   attributes: {
     address: Schema.Attribute.String;
     batchName: Schema.Attribute.String;
+    classMode: Schema.Attribute.Enumeration<['Online', 'Physical', 'Hybrid']>;
     country: Schema.Attribute.Enumeration<['Nigeria']>;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
     currentEducationLevel: Schema.Attribute.String;
+    dateOfBirth: Schema.Attribute.Date;
     firstName: Schema.Attribute.String &
       Schema.Attribute.Required &
       Schema.Attribute.SetMinMaxLength<{
-        maxLength: 20;
+        maxLength: 40;
       }>;
     hasNetacadAccount: Schema.Attribute.Boolean;
+    highestQualification: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 60;
+      }>;
     isPaymentDone: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     lastName: Schema.Attribute.String &
       Schema.Attribute.Required &
       Schema.Attribute.SetMinMaxLength<{
-        maxLength: 20;
+        maxLength: 40;
       }>;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
@@ -679,12 +685,18 @@ export interface ApiEnrollmentEnrollment extends Struct.CollectionTypeSchema {
         maxLength: 10;
         minLength: 10;
       }>;
+    placementLetter: Schema.Attribute.Media<'images' | 'files'>;
     planAmount: Schema.Attribute.Decimal;
     planDiscount: Schema.Attribute.Integer;
     planName: Schema.Attribute.String;
+    preferredDays: Schema.Attribute.JSON;
     preferredLanguage: Schema.Attribute.String;
     preferredNetwork: Schema.Attribute.Enumeration<
       ['Mtn', 'Glo', 'Airtel', 'mobile9']
+    >;
+    preferredStartDate: Schema.Attribute.Date;
+    preferredTime: Schema.Attribute.Enumeration<
+      ['Morning Batch', 'Noon Batch', 'Evening Batch']
     >;
     previousCertification: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;

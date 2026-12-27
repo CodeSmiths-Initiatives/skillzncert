@@ -89,6 +89,9 @@ taken before the change would be charged on Paystack and then rejected by Strapi
 
 ## New application fields (Module 4)
 
+> **Done in Strapi** (new-features module 1): the fields below exist on `enrollment`, and
+> `src/utils/application-fields.ts` cleans empty values and checks days, dates and age.
+
 Built in the application form (`features/application/`). Sent only when the flag is on
 (`lib/application/payload.ts` → `buildEnrollmentFormData(..., includeNewFields)`); with the
 flag off the payload is identical to before. `lib/services/enrollment.service.ts` copies any
@@ -113,15 +116,11 @@ turning the flag on**.
 - **Already sent today (not new):** `preferredLanguage`, `preferredNetwork`, `numberForData` — these existed before Module 4 and are always sent. The form now offers a language dropdown (English, Yoruba, Hausa, Igbo, French) instead of free text; the attribute stays a string.
 - **Not built (in the design, not requested):** "Notes for admissions".
 
-### Relax the name rule on `enrollment.firstName` / `lastName`
+### Name rule on `enrollment.firstName` / `lastName`
 
-Today Strapi requires `^[A-Za-z]{2,50}$` with `maxLength: 20`, which rejects names like
-"Ade-Ola" or "O'Brien". Change both attributes to:
-
-- **regex:** `^[A-Za-z][A-Za-z'-]{0,38}[A-Za-z]$` (letters, hyphens and apostrophes; starts and ends with a letter; 2–40 characters)
-- **maxLength:** `40`
-
-Then update the form rule in `lib/application/validation.ts` (`name()`), and the `maxLength={20}` on the name inputs in `features/application/steps.tsx`, to match. Until then the form keeps today's rule (letters only, 2–20) so Strapi never rejects a name the form accepted.
+**Done.** Strapi, the application form and the student Profile page share one rule
+(`lib/application/name-rule.ts`): letters, hyphens and apostrophes, starting and ending with a
+letter, 2–40 characters.
 
 ## Payments (Module 5)
 
