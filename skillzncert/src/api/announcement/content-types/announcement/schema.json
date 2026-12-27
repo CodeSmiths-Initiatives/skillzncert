@@ -1,0 +1,26 @@
+{
+  "kind": "collectionType",
+  "collectionName": "announcements",
+  "info": {
+    "singularName": "announcement",
+    "pluralName": "announcements",
+    "displayName": "Announcement",
+    "description": "Messages from staff to students"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "attributes": {
+    "title": { "type": "string", "required": true, "minLength": 3, "maxLength": 120 },
+    "body": { "type": "text", "required": true, "minLength": 10, "maxLength": 2000 },
+    "category": { "type": "enumeration", "enum": ["general", "class", "payment", "event"], "default": "general", "required": true },
+    "priority": { "type": "enumeration", "enum": ["normal", "important", "urgent"], "default": "normal", "required": true },
+    "pinned": { "type": "boolean", "default": false },
+    "audience": {
+      "type": "enumeration",
+      "enum": ["all", "online", "siwes", "post-secondary", "graduate"],
+      "default": "all",
+      "required": true
+    }
+  }
+}

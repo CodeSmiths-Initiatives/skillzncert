@@ -329,10 +329,12 @@ has the signature the real call will use (`token, userId, …`). The server acti
 replacing a mock means changing only the service body.
 
 ### Announcements
-- **Service:** `lib/services/announcement.service.ts` — `fetchAnnouncements(token, userId)`, `markAnnouncementRead(token, userId, id)`
-- **Types:** `lib/types/announcement.types.ts` — `Announcement`, `AnnouncementCategory`
-- **Strapi:** `api::announcement.announcement` — `title` (string), `body` (richtext/text), `category` (enum `general|class|payment|event`), `important` (boolean), `publishedAt` (draft & publish), optional `audience` (enum `all|online|siwes|post-secondary`, or relation to batches). Read tracking: `api::announcement-read.announcement-read` — `announcement` (relation), `user` (relation), unique per pair.
-- **Permissions:** Authenticated: `announcement.find/findOne` (published only); `announcement-read.create` + `find` scoped to own user (policy). Admin (Module 7): full CRUD on announcements.
+
+**Done** (new-features module 2). Strapi: `announcement` (title, body, category, priority, pinned,
+audience) and `announcement-read` (announcement, user). Every logged-in user reads announcements;
+only staff create, pin or delete them (deleting also removes its read marks). Students create and
+see only their own read marks. The Authenticated-role permissions are added by Strapi on start-up
+(`src/utils/feature-permissions.ts`). The service is `lib/services/announcement.service.ts`.
 
 ### Batch change requests & hybrid days
 - **Service:** `lib/services/schedule-request.service.ts` — `fetchBatchChangeRequests`, `createBatchChangeRequest`, `fetchHybridDays`, `saveHybridDays`

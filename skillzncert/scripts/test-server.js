@@ -108,6 +108,9 @@ async function runTests(tests) {
     console.error = () => {};
     await app.server.mount();
     await new Promise((resolve) => app.server.listen(PORT, '127.0.0.1', resolve));
+    // What Strapi gave the Authenticated role by itself, before the test ticks everything
+    const role = await app.db.query('plugin::users-permissions.role').findOne({ where: { type: 'authenticated' }, populate: ['permissions'] });
+    app.bootPermissions = new Set(role.permissions.map((p) => p.action));
     await allowEverything(app);
     await tests(app);
   } catch (error) {
@@ -120,4 +123,42 @@ async function runTests(tests) {
   process.exit(failures.length ? 1 : 0);
 }
 
-module.exports = { api, check, makeUser, makeServerToken, makeFile, runTests };
+/**
+ * Loads one of the website's server-side services (TypeScript) so it can be tested against
+ * this Strapi. Returns null when the website's packages aren't installed.
+ */
+function loadWebsiteService(relativePath) {
+  const repo = path.join(root, '..');
+  let ts;
+  try {
+    ts = require(path.join(repo, 'node_modules/typescript'));
+  } catch {
+    return null;
+  }
+  process.env.STRAPI_URL = `http://127.0.0.1:${PORT}`;
+  const Module = require('module');
+  const cache = new Map();
+  const load = (file) => {
+    if (cache.has(file)) return cache.get(file).exports;
+    const source = fs.readFileSync(file, 'utf8');
+    const { outputText } = ts.transpileModule(source, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true },
+    });
+    const mod = new Module(file);
+    cache.set(file, mod);
+    const localRequire = (request) => {
+      if (request === 'server-only') return {};
+      let target = request.startsWith('@/') ? path.join(repo, request.slice(2)) : request.startsWith('.') ? path.resolve(path.dirname(file), request) : null;
+      if (!target) return require(request);
+      for (const ext of ['', '.ts', '.tsx', '/index.ts']) {
+        if (fs.existsSync(target + ext) && fs.statSync(target + ext).isFile()) return load(target + ext);
+      }
+      throw new Error(`Can't find ${request} from ${file}`);
+    };
+    new Function('exports', 'require', 'module', '__filename', '__dirname', outputText)(mod.exports, localRequire, mod, file, path.dirname(file));
+    return mod.exports;
+  };
+  return load(path.join(repo, relativePath));
+}
+
+module.exports = { api, check, loadWebsiteService, makeUser, makeServerToken, makeFile, runTests };

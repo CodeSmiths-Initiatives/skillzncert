@@ -5,7 +5,7 @@
  *   node scripts/test-features.js
  */
 
-const { api, check, makeUser, makeFile, runTests } = require('./test-server');
+const { api, check, loadWebsiteService, makeUser, makeFile, runTests } = require('./test-server');
 
 const count = (r) => (Array.isArray(r.json?.data) ? r.json.data.length : -1);
 
@@ -59,6 +59,64 @@ async function applicationFields(strapi) {
   check('students still only see their own application', count(await api(chidi.jwt, 'GET', '/enrollments')) === 1, 'saw more');
 }
 
+async function announcements(strapi) {
+  console.log('\nModule 2: announcements');
+  const perms = ['find', 'create', 'delete'].map((a) => `api::announcement.announcement.${a}`);
+  check('Strapi gives students the announcement permissions by itself', perms.every((p) => strapi.bootPermissions.has(p)), 'missing');
+
+  const staff = await makeUser(strapi, 'staff2');
+  // Staff are matched by user id (ADMIN_USER_IDS); make this one id 1 for the test
+  process.env.ADMIN_USER_IDS = String(staff.id);
+  const dele = await makeUser(strapi, 'dele');
+  const efe = await makeUser(strapi, 'efe');
+
+  const post = (token, data) => api(token, 'POST', '/announcements', { data });
+  let r = await post(dele.jwt, { title: 'Fake news', body: 'Classes are cancelled forever.', category: 'general', priority: 'urgent', audience: 'all' });
+  check("a student can't post an announcement", r.status === 403, r.status);
+  r = await api(null, 'GET', '/announcements');
+  check("a visitor can't read announcements", r.status === 401 || r.status === 403, r.status);
+
+  const service = loadWebsiteService('lib/services/announcement.service.ts');
+  if (!service) {
+    console.log('  (website packages not installed: skipping the website service checks)');
+    return;
+  }
+  const a1 = await service.createAnnouncement(staff.jwt, { title: 'Lab on Saturday', body: 'Bring your laptop with Packet Tracer.', category: 'class', priority: 'important', pinned: false, audience: 'all' });
+  const a2 = await service.createAnnouncement(staff.jwt, { title: 'SIWES letters', body: 'Bring your placement letter to the office.', category: 'general', priority: 'normal', pinned: false, audience: 'siwes' });
+  const a3 = await service.createAnnouncement(staff.jwt, { title: 'Online class link', body: 'The class link has moved, check your email.', category: 'class', priority: 'normal', pinned: false, audience: 'online' });
+  check('staff can post announcements', Boolean(a1.id && a2.id && a3.id), 'failed');
+  await service.setAnnouncementPinned(staff.jwt, a2.id, true);
+
+  let list = await service.fetchAnnouncements(dele.jwt, dele.id, 'siwes');
+  check('a SIWES student sees "all" and SIWES posts only', list.length === 2 && !list.some((a) => a.id === a3.id), list.map((a) => a.title).join(', '));
+  check('pinned posts come first', list[0].id === a2.id, list[0]?.title);
+  check('important posts are flagged', list.find((a) => a.id === a1.id)?.important === true, 'not flagged');
+  check('nothing is read yet', list.every((a) => !a.read), 'some read');
+
+  await service.markAnnouncementRead(dele.jwt, dele.id, a1.id);
+  await service.markAnnouncementRead(dele.jwt, dele.id, a1.id);
+  list = await service.fetchAnnouncements(dele.jwt, dele.id, 'siwes');
+  check('marking read works, and marking twice is fine', list.find((a) => a.id === a1.id)?.read === true, 'not read');
+  const efeList = await service.fetchAnnouncements(efe.jwt, efe.id, 'online');
+  check("one student's read marks don't affect another", efeList.find((a) => a.id === a1.id)?.read === false, 'shared');
+  r = await api(efe.jwt, 'GET', '/announcement-reads');
+  check("a student can't see other students' read marks", Array.isArray(r.json?.data) && r.json.data.length === 0, JSON.stringify(r.json).slice(0, 80));
+  r = await api(efe.jwt, 'POST', '/announcement-reads', { data: { announcement: a1.id, user: dele.id } });
+  const mark = await strapi.db.query('api::announcement-read.announcement-read').findOne({ where: { id: r.json?.data?.id }, populate: ['user'] });
+  check("a student can't mark read for someone else", mark?.user?.id === efe.id, mark?.user?.id);
+
+  r = await api(dele.jwt, 'DELETE', `/announcements/${a1.id}`);
+  check("a student can't delete an announcement", r.status === 403, r.status);
+  check('staff can delete an announcement', (await service.deleteAnnouncement(staff.jwt, a1.id)) === true, 'failed');
+  check('deleting a missing one is handled', (await service.deleteAnnouncement(staff.jwt, a1.id)) === false, 'threw');
+  const reads = await strapi.db.query('api::announcement-read.announcement-read').count({});
+  check('its read marks are removed too', reads === 0, `${reads} left`);
+  check('pinning a missing one is handled', (await service.setAnnouncementPinned(staff.jwt, a1.id, true)) === null, 'threw');
+  check('staff see every announcement', (await service.fetchAllAnnouncements(staff.jwt)).length === 2, 'wrong count');
+  process.env.ADMIN_USER_IDS = '1';
+}
+
 runTests(async (strapi) => {
   await applicationFields(strapi);
+  await announcements(strapi);
 });
