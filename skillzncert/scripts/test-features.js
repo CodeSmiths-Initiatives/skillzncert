@@ -489,6 +489,51 @@ async function semesters(strapi) {
   process.env.ADMIN_USER_IDS = '1';
 }
 
+async function financeTools(strapi) {
+  console.log('\nModule 9: payment settings and revenue partners');
+  const staff = await makeUser(strapi, 'staff9');
+  process.env.ADMIN_USER_IDS = String(staff.id);
+  const tunde = await makeUser(strapi, 'tunde');
+
+  let r = await api(tunde.jwt, 'GET', '/payment-setting');
+  check("a student can't see payment settings", r.status === 403, r.status);
+  r = await api(tunde.jwt, 'GET', '/revenue-partners');
+  check("a student can't see revenue partners", r.status === 403, r.status);
+
+  const settings = loadWebsiteService('lib/services/payment-settings.service.ts');
+  const partners = loadWebsiteService('lib/services/revenue-partner.service.ts');
+  if (!settings || !partners) {
+    console.log('  (website packages not installed: skipping the website service checks)');
+    return;
+  }
+  const live = settings.livePaymentSettings();
+  let draft = await settings.fetchPaymentSettingsDraft(staff.jwt);
+  check('the draft starts as the live prices', JSON.stringify(draft.plans) === JSON.stringify(live.plans) && draft.savedAt === null, 'different');
+  const changed = { ...draft, plans: draft.plans.map((p, i) => (i === 0 ? { ...p, amountKobo: p.amountKobo + 100000, firstKobo: p.firstKobo + 100000 } : p)) };
+  const saved = await settings.savePaymentSettingsDraft(staff.jwt, changed);
+  check('staff can save a draft', Boolean(saved.savedAt) && saved.plans[0].amountKobo === changed.plans[0].amountKobo, JSON.stringify(saved.plans[0]));
+  draft = await settings.fetchPaymentSettingsDraft(staff.jwt);
+  check('the saved draft is read back', draft.plans[0].amountKobo === changed.plans[0].amountKobo, draft.plans[0].amountKobo);
+  check('the live prices are unchanged by the draft', JSON.stringify(settings.livePaymentSettings().plans) === JSON.stringify(live.plans), 'changed');
+  r = await api(staff.jwt, 'PUT', '/payment-setting', { data: { feeKobo: 200000, plans: [{ ...changed.plans[0], firstKobo: 1 }] } });
+  check("instalments that don't add up get a readable message", r.status === 400 && /add up/.test(r.message), `${r.status} ${r.message}`);
+  r = await api(tunde.jwt, 'PUT', '/payment-setting', { data: changed });
+  check("a student can't save a draft", r.status === 403, r.status);
+
+  let share = await partners.fetchRevenuePartners(staff.jwt);
+  check('with no partners in Strapi, the list in the code is used', !share.fromStrapi && share.partners.length > 0 && !share.problem, JSON.stringify(share).slice(0, 80));
+  const add = (name, percent, active = true) => strapi.documents('api::revenue-partner.revenue-partner').create({ data: { name, percent, active } });
+  await add('Partner A', 60);
+  await add('Partner B', 30);
+  share = await partners.fetchRevenuePartners(staff.jwt);
+  check("partners that don't add up to 100% get a readable message", share.fromStrapi && /90%, not 100%/.test(share.problem), share.problem);
+  await add('Partner C', 10);
+  await add('Old partner', 25, false);
+  share = await partners.fetchRevenuePartners(staff.jwt);
+  check('active partners from Strapi are used once they add up to 100%', share.fromStrapi && !share.problem && share.partners.length === 3, JSON.stringify(share));
+  process.env.ADMIN_USER_IDS = '1';
+}
+
 runTests(async (strapi) => {
   await applicationFields(strapi);
   await announcements(strapi);
@@ -498,4 +543,5 @@ runTests(async (strapi) => {
   await referrals(strapi);
   await personalSchedules(strapi);
   await semesters(strapi);
+  await financeTools(strapi);
 });

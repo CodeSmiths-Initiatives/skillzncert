@@ -47,6 +47,10 @@ export const AUTHENTICATED_FEATURE_PERMISSIONS: string[] = [
   'api::academic-setting.academic-setting.update',
   'api::semester-record.semester-record.find',
   'api::semester-record.semester-record.bulk',
+  // Finance tools (staff only, checked in the controllers)
+  'api::payment-setting.payment-setting.find',
+  'api::payment-setting.payment-setting.update',
+  'api::revenue-partner.revenue-partner.find',
 ];
 
 /** The first academic session, so the Semesters page has a calendar from day one (staff edit it). */

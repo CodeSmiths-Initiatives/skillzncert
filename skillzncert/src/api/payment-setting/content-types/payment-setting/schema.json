@@ -1,0 +1,18 @@
+{
+  "kind": "singleType",
+  "collectionName": "payment_settings",
+  "info": {
+    "singularName": "payment-setting",
+    "pluralName": "payment-settings",
+    "displayName": "Payment Settings (draft)",
+    "description": "Draft plan prices and processing fee. Checkout does NOT read these yet."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "attributes": {
+    "feeKobo": { "type": "integer", "min": 0 },
+    "plans": { "type": "json" },
+    "savedAt": { "type": "datetime" }
+  }
+}

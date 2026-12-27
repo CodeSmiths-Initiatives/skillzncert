@@ -8,7 +8,7 @@ import { StrapiError } from "@/lib/services/strapi";
 import { requireAdmin } from "@/lib/auth/guards";
 import { adminReadToken } from "@/lib/auth/admin-token";
 import { normalisePhone } from "@/lib/application/phone";
-import { NEW_FEATURES_ENABLED } from "@/lib/config/features";
+import { FINANCE_TOOLS_ENABLED, FINANCE_TOOLS_OFF, NEW_FEATURES_ENABLED } from "@/lib/config/features";
 import {
   createAnnouncement,
   deleteAnnouncement,
@@ -219,9 +219,11 @@ export async function adminSaveHybridPlanAction(plan: unknown): Promise<Result<H
 
 /* ---------------- Payment settings (preview only) ---------------- */
 export async function adminGetPaymentSettingsAction(): Promise<Result<{ live: PaymentSettings; draft: PaymentSettings }>> {
+  if (!FINANCE_TOOLS_ENABLED) return { ok: false, message: FINANCE_TOOLS_OFF };
   return admin(async (t) => ({ live: livePaymentSettings(), draft: await fetchPaymentSettingsDraft(t) }));
 }
 export async function adminSavePaymentSettingsAction(draft: PaymentSettings): Promise<Result<PaymentSettings>> {
+  if (!FINANCE_TOOLS_ENABLED) return { ok: false, message: FINANCE_TOOLS_OFF };
   const okNum = (n: unknown, min = 0) => typeof n === "number" && Number.isFinite(n) && n >= min;
   if (!draft || !okNum(draft.feeKobo) || !Array.isArray(draft.plans)) return { ok: false, message: "Check the fee and plan amounts." };
   for (const p of draft.plans) {

@@ -1,6 +1,10 @@
 # Backend TODO
 
-> **Never enable `NEXT_PUBLIC_ENABLE_NEW_FEATURES` in production until the mock services are replaced — mock data lives in server memory.**
+> **All mock services are replaced with Strapi (new-features branch, modules 1–9).** To go live:
+> merge `new-features`, wait for Strapi Cloud to redeploy (it adds the new permissions to the
+> Authenticated role and the first academic session by itself), then set
+> `NEXT_PUBLIC_ENABLE_NEW_FEATURES=true` on Vercel and redeploy. Keep
+> `NEXT_PUBLIC_ENABLE_FINANCE_TOOLS` off until finance confirms partners and prices.
 
 Features built frontend-first. Each one has typed mock data in `lib/services/` with the same
 function signatures the real Strapi calls will use, and is hidden behind
@@ -300,17 +304,18 @@ dues with filters/paging on the server. Note the 100-enrollee lookup cap: names 
 beyond the first 100 fall back to the email on the payment.
 
 ### Plans & processing fee (payment settings editor)
-`plan` collection — `category` (enum online|siwes|post-secondary), `tier` (enum gold|silver|bronze),
-`planId` (string, unique), `name`, `amount`, `firstPayment`, `subsequentPayment` (integers, kobo),
-`instalments`, `intervalMonths` (integers), `features` (json), `active` (boolean).
-`payment-setting` single type — `processingFee` (integer, kobo). Then checkout reads these
-instead of `lib/payment-plans.ts` / `PLATFORM_FEE_KOBO`, and the preview editor
-(`lib/services/payment-settings.service.ts`) can write them. Admin role: full; Authenticated: find active plans.
+
+**Draft saved in Strapi** (new-features module 9): `payment-setting` single type (feeKobo, plans
+json, savedAt), staff only. Checkout still charges `lib/payment-plans.ts` + `PLATFORM_FEE_KOBO`;
+making checkout read these is a separate, finance-approved change. Behind
+`NEXT_PUBLIC_ENABLE_FINANCE_TOOLS`.
 
 ### Revenue sharing
-`revenue-partner` collection — `name`, `percent` (decimal), `active`, `effectiveFrom` (date);
-optional `revenue-payout` — `partner` (relation), `period`, `amount`, `paidAt`, `reference`.
-Until then the split lives in `lib/config/revenue-share.ts` (server-only, "confirm with finance").
+
+**Partners in Strapi** (new-features module 9): `revenue-partner` (name, percent, active,
+effectiveFrom), staff only, entered in the Strapi admin panel (Content Manager). The report uses the
+active partners once any exist (they must add up to 100%, or the page says so); until then it
+uses `lib/config/revenue-share.ts`. Behind `NEXT_PUBLIC_ENABLE_FINANCE_TOOLS`.
 
 ### Extra fields for the mock features
 - Announcements: `pinned` (boolean), `priority` (enum normal|important|urgent), `audience` (enum all|online|siwes|post-secondary).

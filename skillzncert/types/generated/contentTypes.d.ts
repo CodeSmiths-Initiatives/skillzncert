@@ -1304,6 +1304,44 @@ export interface ApiPaymentDuePaymentDue extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiPaymentSettingPaymentSetting
+  extends Struct.SingleTypeSchema {
+  collectionName: 'payment_settings';
+  info: {
+    description: 'Draft plan prices and processing fee. Checkout does NOT read these yet.';
+    displayName: 'Payment Settings (draft)';
+    pluralName: 'payment-settings';
+    singularName: 'payment-setting';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    feeKobo: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      >;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::payment-setting.payment-setting'
+    > &
+      Schema.Attribute.Private;
+    plans: Schema.Attribute.JSON;
+    publishedAt: Schema.Attribute.DateTime;
+    savedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiPaymentPayment extends Struct.CollectionTypeSchema {
   collectionName: 'payments';
   info: {
@@ -1359,6 +1397,51 @@ export interface ApiPaymentPayment extends Struct.CollectionTypeSchema {
       Schema.Attribute.Private;
     userDocumentId: Schema.Attribute.String & Schema.Attribute.Required;
     year: Schema.Attribute.Integer & Schema.Attribute.Required;
+  };
+}
+
+export interface ApiRevenuePartnerRevenuePartner
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'revenue_partners';
+  info: {
+    description: 'Who shares plan revenue, and their percentage. Active partners must add up to 100%.';
+    displayName: 'Revenue Partner';
+    pluralName: 'revenue-partners';
+    singularName: 'revenue-partner';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    active: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    effectiveFrom: Schema.Attribute.Date;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::revenue-partner.revenue-partner'
+    > &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 120;
+      }>;
+    percent: Schema.Attribute.Decimal &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 100;
+          min: 0;
+        },
+        number
+      >;
+    publishedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
   };
 }
 
@@ -2113,7 +2196,9 @@ declare module '@strapi/strapi' {
       'api::hybrid-plan.hybrid-plan': ApiHybridPlanHybridPlan;
       'api::individual-schedule.individual-schedule': ApiIndividualScheduleIndividualSchedule;
       'api::payment-due.payment-due': ApiPaymentDuePaymentDue;
+      'api::payment-setting.payment-setting': ApiPaymentSettingPaymentSetting;
       'api::payment.payment': ApiPaymentPayment;
+      'api::revenue-partner.revenue-partner': ApiRevenuePartnerRevenuePartner;
       'api::semester-record.semester-record': ApiSemesterRecordSemesterRecord;
       'api::support-ticket.support-ticket': ApiSupportTicketSupportTicket;
       'api::test.test': ApiTestTest;

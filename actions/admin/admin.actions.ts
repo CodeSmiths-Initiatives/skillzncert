@@ -7,7 +7,8 @@
 import { requireAdmin } from "@/lib/auth/guards";
 import { adminReadToken } from "@/lib/auth/admin-token";
 import { REVENUE_SHARE } from "@/lib/config/revenue-share";
-import { NEW_FEATURES_ENABLED } from "@/lib/config/features";
+import { fetchRevenuePartners } from "@/lib/services/revenue-partner.service";
+import { FINANCE_TOOLS_ENABLED, FINANCE_TOOLS_OFF } from "@/lib/config/features";
 import { fetchMonthlyTrends, type MonthlyTrend } from "@/lib/services/dashboard.service";
 import { fetchAllPaymentDues } from "@/lib/services/payment-due.service";
 import { fetchAllPayments, fetchPaymentsPage, type PaymentsPage, type PaymentsPageQuery } from "@/lib/services/payment.service";
@@ -86,10 +87,13 @@ export type RevenueReport = {
 };
 
 export async function getRevenueShareAction(q: { from?: string; to?: string; planId?: string }): Promise<Result<RevenueReport>> {
-  if (!NEW_FEATURES_ENABLED) return { ok: false, message: "Revenue sharing isn't available yet." };
+  if (!FINANCE_TOOLS_ENABLED) return { ok: false, message: FINANCE_TOOLS_OFF };
   const g = await requireAdmin();
   if (!g.ok) return g;
   try {
+    // Partners from Strapi once finance has entered them (read with the admin's own login)
+    const share = await fetchRevenuePartners(g.token);
+    if (share.problem) return { ok: false, message: share.problem };
     const from = q?.from && /^\d{4}-\d{2}-\d{2}$/.test(q.from) ? new Date(`${q.from}T00:00:00`) : null;
     const to = q?.to && /^\d{4}-\d{2}-\d{2}$/.test(q.to) ? new Date(`${q.to}T23:59:59.999`) : null;
     const planId = typeof q?.planId === "string" ? q.planId : "";
@@ -118,7 +122,7 @@ export async function getRevenueShareAction(q: { from?: string; to?: string; pla
         totalPaid: rows.reduce((s, r) => s + r.paid, 0),
         totalBase,
         includesProcessingFee: REVENUE_SHARE.includeProcessingFee,
-        partners: REVENUE_SHARE.partners.map((p) => ({
+        partners: share.partners.map((p) => ({
           id: p.id,
           name: p.name,
           percent: p.percent,
