@@ -165,8 +165,81 @@ async function supportTickets(strapi) {
   process.env.ADMIN_USER_IDS = '1';
 }
 
+async function freeData(strapi) {
+  console.log('\nModule 4: free data');
+  const perms = ['api::data-delivery.data-delivery.find', 'api::data-line-request.data-line-request.create'];
+  check('Strapi gives students the free data permissions by itself', perms.every((p) => strapi.bootPermissions.has(p)), 'missing');
+
+  const staff = await makeUser(strapi, 'staff4');
+  process.env.ADMIN_USER_IDS = String(staff.id);
+  const hauwa = await makeUser(strapi, 'hauwa');
+  const ifeanyi = await makeUser(strapi, 'ifeanyi');
+  const base = { lastName: 'Test', phoneNumber: '8012345678', preferredNetwork: 'Glo' };
+  for (const [u, n] of [[hauwa, '8031112222'], [ifeanyi, '8034445555']]) {
+    const made = await api(u.jwt, 'POST', '/enrollments', { data: { ...base, firstName: u.username, numberForData: n, passport: (await makeFile(strapi, `p${u.id}`)).id, schoolIdCard: (await makeFile(strapi, `c${u.id}`)).id } });
+    if (made.status >= 300) throw new Error(`test setup: ${made.message}`);
+  }
+
+  const service = loadWebsiteService('lib/services/free-data.service.ts');
+  if (!service) {
+    console.log('  (website packages not installed: skipping the website service checks)');
+    return;
+  }
+  const line = { network: 'Glo', number: '8031112222', startDate: '2026-09-01T10:00:00.000Z' };
+  let list = await service.fetchDataDeliveries(hauwa.jwt, hauwa.id, line);
+  check('a student sees 12 months, none faked as delivered', list.length === 12 && list.every((d) => d.status === 'scheduled'), list.map((d) => d.status).join());
+  check('months are scheduled from the start date', list[2].scheduledFor.startsWith('2026-11-01'), list[2].scheduledFor);
+
+  let r = await api(hauwa.jwt, 'POST', '/data-deliveries', { data: { user: hauwa.id, month: 1, network: 'Glo', number: '8031112222', status: 'delivered', transactionId: 'X' } });
+  check("a student can't record their own delivery", r.status === 403, r.status);
+
+  const d1 = await service.recordDelivery(staff.jwt, hauwa.id, 1, { status: 'delivered', method: 'VTU app', transactionId: 'VTU-123' });
+  check('staff can record a delivery on the right line', d1?.status === 'delivered' && d1.number === '8031112222' && d1.network === 'Glo', JSON.stringify(d1));
+  const again = await service.recordDelivery(staff.jwt, hauwa.id, 1, { status: 'delivered', method: 'VTU app', transactionId: 'VTU-124' });
+  check('recording the same month again updates it', again?.transactionId === 'VTU-124' && (await strapi.db.query('api::data-delivery.data-delivery').count({})) === 1, again?.transactionId);
+  r = await api(staff.jwt, 'POST', '/data-deliveries', { data: { user: hauwa.id, month: 2, network: 'Glo', number: '8031112222', status: 'delivered' } });
+  check('a delivery without a transaction ID gets a readable message', r.status === 400 && r.message === 'Add the transaction ID from the transfer.', `${r.status} ${r.message}`);
+  await service.recordDelivery(staff.jwt, ifeanyi.id, 1, { status: 'failed' });
+
+  list = await service.fetchDataDeliveries(hauwa.jwt, hauwa.id, line);
+  check('the student sees the recorded month', list[0].status === 'delivered' && list[0].transactionId === 'VTU-124', list[0].status);
+  r = await api(hauwa.jwt, 'GET', '/data-deliveries');
+  check("a student only sees their own deliveries", Array.isArray(r.json?.data) && r.json.data.length === 1, JSON.stringify(r.json).slice(0, 80));
+
+  const req = await service.createDataLineRequest(hauwa.jwt, hauwa.id, { network: 'Mtn', number: '8069998888' });
+  check('a student can ask to change their data line', req.status === 'pending', req.status);
+  r = await api(hauwa.jwt, 'POST', '/data-line-requests', { data: { network: 'Airtel', number: '8021112222' } });
+  check('a second pending request gets a readable message', r.status === 400 && /waiting for approval/.test(r.message), `${r.status} ${r.message}`);
+  r = await api(ifeanyi.jwt, 'POST', '/data-line-requests', { data: { network: 'Mtn', number: '12345' } });
+  check('a bad number gets a readable message', r.status === 400 && /phone number/.test(r.message), `${r.status} ${r.message}`);
+  r = await api(hauwa.jwt, 'PUT', `/data-line-requests/${req.id}`, { data: { status: 'approved' } });
+  check("a student can't approve their own request", r.status === 403, r.status);
+  check("other students can't see the request", (await service.fetchDataLineRequests(ifeanyi.jwt, ifeanyi.id)).length === 0, 'saw it');
+
+  const lines = await service.listDataLines(staff.jwt, [
+    { userId: hauwa.id, name: 'Hauwa', ...line },
+    { userId: ifeanyi.id, name: 'Ifeanyi', network: 'Glo', number: '8034445555', startDate: line.startDate },
+  ]);
+  check('staff see each line with its pending request', lines[0].pendingRequest?.id === req.id && lines[1].pendingRequest === null, 'wrong');
+  check("staff see each student's own deliveries", lines[0].deliveries[0].status === 'delivered' && lines[1].deliveries[0].status === 'failed', 'mixed up');
+
+  const approved = await service.setLineRequestStatus(staff.jwt, hauwa.id, req.id, 'approved');
+  check('staff can approve a line change', approved?.status === 'approved', approved?.status);
+  r = await api(staff.jwt, 'PUT', `/data-line-requests/${req.id}`, { data: { status: 'declined' } });
+  check('a decided request can\'t be changed again', r.status === 400, r.status);
+  const current = await service.fetchCurrentDataLine(hauwa.jwt, { network: 'Glo', number: '8031112222' });
+  check("the student's line is now the approved one", current.network === 'Mtn' && current.number === '8069998888', JSON.stringify(current));
+  list = await service.fetchDataDeliveries(hauwa.jwt, hauwa.id, line);
+  check('delivered months keep the old line, the next ones use the new line', list[0].number === '8031112222' && list[1].number === '8069998888', `${list[0].number} ${list[1].number}`);
+  const d2 = await service.recordDelivery(staff.jwt, hauwa.id, 2, { status: 'delivered', method: 'Other', transactionId: 'T-2' });
+  check('the next delivery is recorded on the new line', d2?.number === '8069998888' && d2.network === 'Mtn', JSON.stringify(d2));
+  check('all requests show in the admin list', (await service.listAllLineRequests(staff.jwt)).length === 1, 'wrong');
+  process.env.ADMIN_USER_IDS = '1';
+}
+
 runTests(async (strapi) => {
   await applicationFields(strapi);
   await announcements(strapi);
   await supportTickets(strapi);
+  await freeData(strapi);
 });

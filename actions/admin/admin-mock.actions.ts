@@ -4,6 +4,7 @@
  * Admin actions for flag-only features (mock services shared with the student side).
  * Every action: flag on + requireAdmin() (verified with Strapi). Inputs validated.
  */
+import { StrapiError } from "@/lib/services/strapi";
 import { requireAdmin } from "@/lib/auth/guards";
 import { adminReadToken } from "@/lib/auth/admin-token";
 import { normalisePhone } from "@/lib/application/phone";
@@ -51,6 +52,10 @@ async function admin<T>(fn: (token: string) => Promise<T>): Promise<Result<T>> {
     return { ok: true, data: await fn(g.token) };
   } catch (error) {
     console.error("[admin mock action]", error);
+    // Strapi's own refusals are written to be shown (e.g. "You already have a change waiting")
+    if (error instanceof StrapiError && error.status >= 400 && error.status < 500 && error.status !== 401) {
+      return { ok: false, message: error.message };
+    }
     return { ok: false, message: FAILED };
   }
 }

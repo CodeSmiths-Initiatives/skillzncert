@@ -1,0 +1,25 @@
+{
+  "kind": "collectionType",
+  "collectionName": "data_deliveries",
+  "info": {
+    "singularName": "data-delivery",
+    "pluralName": "data-deliveries",
+    "displayName": "Data Delivery",
+    "description": "A monthly free data bundle staff sent (or tried to send) to a student"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "attributes": {
+    "user": { "type": "relation", "relation": "manyToOne", "target": "plugin::users-permissions.user" },
+    "month": { "type": "integer", "required": true, "min": 1, "max": 12 },
+    "network": { "type": "enumeration", "enum": ["Mtn", "Glo", "Airtel", "mobile9"], "required": true },
+    "number": { "type": "string", "required": true, "regex": "^[1-9][0-9]{9}$" },
+    "bundle": { "type": "string", "default": "5GB", "maxLength": 20 },
+    "status": { "type": "enumeration", "enum": ["delivered", "failed"], "required": true },
+    "method": { "type": "enumeration", "enum": ["VTU app", "Network app / USSD", "Other"] },
+    "transactionId": { "type": "string", "maxLength": 60 },
+    "deliveredAt": { "type": "datetime" },
+    "recordedBy": { "type": "relation", "relation": "manyToOne", "target": "plugin::users-permissions.user" }
+  }
+}

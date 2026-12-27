@@ -715,6 +715,110 @@ export interface ApiCategoryCategory extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiDataDeliveryDataDelivery
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'data_deliveries';
+  info: {
+    description: 'A monthly free data bundle staff sent (or tried to send) to a student';
+    displayName: 'Data Delivery';
+    pluralName: 'data-deliveries';
+    singularName: 'data-delivery';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    bundle: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 20;
+      }> &
+      Schema.Attribute.DefaultTo<'5GB'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    deliveredAt: Schema.Attribute.DateTime;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::data-delivery.data-delivery'
+    > &
+      Schema.Attribute.Private;
+    method: Schema.Attribute.Enumeration<
+      ['VTU app', 'Network app / USSD', 'Other']
+    >;
+    month: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 12;
+          min: 1;
+        },
+        number
+      >;
+    network: Schema.Attribute.Enumeration<['Mtn', 'Glo', 'Airtel', 'mobile9']> &
+      Schema.Attribute.Required;
+    number: Schema.Attribute.String & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    recordedBy: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+    status: Schema.Attribute.Enumeration<['delivered', 'failed']> &
+      Schema.Attribute.Required;
+    transactionId: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 60;
+      }>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    user: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+  };
+}
+
+export interface ApiDataLineRequestDataLineRequest
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'data_line_requests';
+  info: {
+    description: 'A student asking to receive their free data on a different line';
+    displayName: 'Data Line Request';
+    pluralName: 'data-line-requests';
+    singularName: 'data-line-request';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    decidedAt: Schema.Attribute.DateTime;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::data-line-request.data-line-request'
+    > &
+      Schema.Attribute.Private;
+    network: Schema.Attribute.Enumeration<['Mtn', 'Glo', 'Airtel', 'mobile9']> &
+      Schema.Attribute.Required;
+    number: Schema.Attribute.String & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    status: Schema.Attribute.Enumeration<['pending', 'approved', 'declined']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'pending'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    user: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+  };
+}
+
 export interface ApiEnrollmentEnrollment extends Struct.CollectionTypeSchema {
   collectionName: 'enrollments';
   info: {
@@ -1720,6 +1824,8 @@ declare module '@strapi/strapi' {
       'api::audit-log.audit-log': ApiAuditLogAuditLog;
       'api::author.author': ApiAuthorAuthor;
       'api::category.category': ApiCategoryCategory;
+      'api::data-delivery.data-delivery': ApiDataDeliveryDataDelivery;
+      'api::data-line-request.data-line-request': ApiDataLineRequestDataLineRequest;
       'api::enrollment.enrollment': ApiEnrollmentEnrollment;
       'api::global.global': ApiGlobalGlobal;
       'api::payment-due.payment-due': ApiPaymentDuePaymentDue;

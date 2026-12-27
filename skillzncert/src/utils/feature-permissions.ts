@@ -20,6 +20,12 @@ export const AUTHENTICATED_FEATURE_PERMISSIONS: string[] = [
   'api::support-ticket.support-ticket.create',
   'api::support-ticket.support-ticket.update',
   'api::support-ticket.support-ticket.reply',
+  // Free data: students read their own, staff record deliveries and decide line changes
+  'api::data-delivery.data-delivery.find',
+  'api::data-delivery.data-delivery.create',
+  'api::data-line-request.data-line-request.find',
+  'api::data-line-request.data-line-request.create',
+  'api::data-line-request.data-line-request.update',
 ];
 
 export async function grantFeaturePermissions(strapi: any) {

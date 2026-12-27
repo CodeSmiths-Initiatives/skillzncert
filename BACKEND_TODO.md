@@ -343,10 +343,14 @@ see only their own read marks. The Authenticated-role permissions are added by S
 - **Permissions:** Authenticated: `create` and `find` own (policy on `enrollment.user`). Admin: `find`, `update` (approve/decline, Module 7).
 
 ### Free data deliveries & line change
-- **Service:** `lib/services/free-data.service.ts` — `fetchDataDeliveries(token, userId, line)`, `fetchDataLineRequests`, `createDataLineRequest`
-- **Types:** `lib/types/free-data.types.ts` — `DataDelivery`, `DataLineChangeRequest`, `DataNetwork`
-- **Strapi:** `api::data-delivery.data-delivery` — `enrollment` (relation), `month` (integer 1–12), `network` (enum `Mtn|Glo|Airtel|mobile9`), `number` (string, 10 digits), `bundle` (string), `status` (enum `scheduled|delivered|failed`), `scheduledFor`, `deliveredAt` (datetime). `api::data-line-request.data-line-request` — `enrollment`, `network`, `number`, `status` (pending/approved/declined).
-- **Permissions:** Authenticated: `data-delivery.find` own; `data-line-request.create` + `find` own. Admin: full (Module 7 free data view).
+
+**Done** (new-features module 4). Strapi: `data-delivery` (user, month 1–12, network, number,
+bundle, status delivered/failed, method, transactionId, deliveredAt, recordedBy; one per student
+and month, saving again updates it) and `data-line-request` (user, network, number, status,
+decidedAt; one pending at a time). Students read their own; only staff record deliveries and
+decide requests. Months staff haven't recorded show as scheduled (nothing is marked delivered
+automatically). An approved change is used from the next delivery; the application's
+`numberForData` is left unchanged. Service: `lib/services/free-data.service.ts`.
 
 ### Referrals
 - **Service:** `lib/services/referral.service.ts` — `fetchReferralSummary(token, userId, username)`
