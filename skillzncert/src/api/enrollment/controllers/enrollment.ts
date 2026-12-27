@@ -17,6 +17,7 @@ const PROTECTED_FIELDS = [
   "planName",
   "planAmount",
   "planDiscount",
+  "timeBatch",
   "payments",
   "payment_dues",
 ];

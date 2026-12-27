@@ -337,10 +337,12 @@ see only their own read marks. The Authenticated-role permissions are added by S
 (`src/utils/feature-permissions.ts`). The service is `lib/services/announcement.service.ts`.
 
 ### Batch change requests & hybrid days
-- **Service:** `lib/services/schedule-request.service.ts` — `fetchBatchChangeRequests`, `createBatchChangeRequest`, `fetchHybridDays`, `saveHybridDays`
-- **Types:** `lib/types/schedule-request.types.ts` — `BatchChangeRequest`, `HybridDaysPreference`
-- **Strapi:** `api::batch-change-request.batch-change-request` — `enrollment` (relation), `fromTimeBatch`/`toTimeBatch` (enum `morning|noon|evening`), `reason` (text, ≤500), `status` (enum `pending|approved|declined`, default pending), `adminNote` (text). On `enrollment`: `hybridDays` (json array of `Mon`…`Sat`).
-- **Permissions:** Authenticated: `create` and `find` own (policy on `enrollment.user`). Admin: `find`, `update` (approve/decline, Module 7).
+
+**Done** (new-features module 5). Strapi: `batch-change-request` (user, from/to time batch,
+reason, status, studentName, decidedAt; one pending at a time), `hybrid-plan` single type (`plan`
+json, staff edit, everyone reads), and on `enrollment`: `timeBatch` (set only by staff or by an
+approved request), `hybridDays` and `hybridDaysUpdatedAt` (the student's own in-person days).
+Service: `lib/services/schedule-request.service.ts`.
 
 ### Free data deliveries & line change
 

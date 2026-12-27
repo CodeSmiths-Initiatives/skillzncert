@@ -1,69 +1,116 @@
 import "server-only";
-/* eslint-disable @typescript-eslint/no-unused-vars -- mock services keep the real call signature (token) */
+/* eslint-disable @typescript-eslint/no-unused-vars -- keeps the call signatures the actions already use */
 import type { BatchType } from "@/lib/types/schedule.types";
-import type { BatchChangeRequest, HybridDaysPreference } from "@/lib/types/schedule-request.types";
+import type { BatchChangeRequest, HybridDaysPreference, HybridPlan, RequestStatus } from "@/lib/types/schedule-request.types";
 import type { WeekDay } from "@/lib/types/application.types";
-import { allEntries, mockId, setSharedStore, sharedStore, userStore } from "./mock-store";
-import type { HybridPlan, RequestStatus } from "@/lib/types/schedule-request.types";
+import { isNotFound, strapi, strapiAll } from "./strapi";
 
 /**
- * MOCK — batch change requests and hybrid in-person days. Future Strapi:
- * POST/GET /api/batch-change-requests, PUT /api/enrollments/:id (hybridDays). See BACKEND_TODO.md.
+ * Class time changes (/api/batch-change-requests), a student's in-person days (saved on their
+ * own enrollment) and the staff day plan (/api/hybrid-plan). Approving a change moves the
+ * student's enrollment.timeBatch in Strapi.
  */
-type Store = { requests: BatchChangeRequest[]; hybrid: HybridDaysPreference };
-const seed = (): Store => ({ requests: [], hybrid: { inPersonDays: [], updatedAt: null } });
+type RequestRow = {
+  documentId: string;
+  fromTimeBatch: BatchType | null;
+  toTimeBatch: BatchType;
+  reason: string;
+  status: RequestStatus;
+  createdAt: string;
+  studentName?: string | null;
+  user?: { id: number } | null;
+};
+type OwnEnrollment = { documentId: string; hybridDays?: WeekDay[] | null; hybridDaysUpdatedAt?: string | null };
 
-export async function fetchBatchChangeRequests(_token: string, userId: number): Promise<BatchChangeRequest[]> {
-  return [...userStore("schedule-requests", userId, seed).requests];
+const view = (r: RequestRow): BatchChangeRequest => ({
+  id: r.documentId,
+  fromTimeBatch: r.fromTimeBatch ?? null,
+  toTimeBatch: r.toTimeBatch,
+  reason: r.reason,
+  status: r.status,
+  createdAt: r.createdAt,
+  studentName: r.studentName ?? undefined,
+});
+
+const NEWEST = { sort: "createdAt:desc" };
+
+async function ownEnrollment(token: string, userId: number): Promise<OwnEnrollment | null> {
+  const json = await strapi<{ data: OwnEnrollment[] }>(token, "/enrollments", {
+    query: { "filters[user][id][$eq]": userId, "pagination[pageSize]": 1 },
+  });
+  return json.data?.[0] ?? null;
 }
 
+/* ---- Student ---- */
+export async function fetchBatchChangeRequests(token: string, _userId: number): Promise<BatchChangeRequest[]> {
+  return (await strapiAll<RequestRow>(token, "/batch-change-requests", NEWEST)).map(view);
+}
+
+/** The student's name is taken from their login by Strapi. */
 export async function createBatchChangeRequest(
-  _token: string,
-  userId: number,
+  token: string,
+  _userId: number,
   input: { fromTimeBatch: BatchType | null; toTimeBatch: BatchType; reason: string; studentName?: string }
 ): Promise<BatchChangeRequest> {
-  const store = userStore("schedule-requests", userId, seed);
-  const request: BatchChangeRequest = { id: mockId("bcr"), ...input, status: "pending", createdAt: new Date().toISOString() };
-  store.requests.unshift(request);
-  return request;
+  const json = await strapi<{ data: RequestRow }>(token, "/batch-change-requests", {
+    method: "POST",
+    body: { data: { fromTimeBatch: input.fromTimeBatch, toTimeBatch: input.toTimeBatch, reason: input.reason } },
+  });
+  return view(json.data);
 }
 
-export async function fetchHybridDays(_token: string, userId: number): Promise<HybridDaysPreference> {
-  return { ...userStore("schedule-requests", userId, seed).hybrid };
+export async function fetchHybridDays(token: string, userId: number): Promise<HybridDaysPreference> {
+  const e = await ownEnrollment(token, userId);
+  return { inPersonDays: e?.hybridDays ?? [], updatedAt: e?.hybridDaysUpdatedAt ?? null };
 }
 
-export async function saveHybridDays(_token: string, userId: number, days: WeekDay[]): Promise<HybridDaysPreference> {
-  const store = userStore("schedule-requests", userId, seed);
-  store.hybrid = { inPersonDays: days, updatedAt: new Date().toISOString() };
-  return { ...store.hybrid };
+export async function saveHybridDays(token: string, userId: number, days: WeekDay[]): Promise<HybridDaysPreference> {
+  const e = await ownEnrollment(token, userId);
+  if (!e) throw new Error("no enrollment");
+  const json = await strapi<{ data: OwnEnrollment }>(token, `/enrollments/${encodeURIComponent(e.documentId)}`, {
+    method: "PUT",
+    body: { data: { hybridDays: days } },
+  });
+  return { inPersonDays: json.data.hybridDays ?? [], updatedAt: json.data.hybridDaysUpdatedAt ?? null };
 }
 
-/* ---- Admin (Module 7): same store as the student side ---- */
-export async function listAllBatchRequests(_token: string): Promise<(BatchChangeRequest & { userId: number })[]> {
-  return allEntries<Store>("schedule-requests")
-    .flatMap(([userId, s]) => s.requests.map((r) => ({ ...r, userId })))
-    .sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
+/* ---- Admin ---- */
+export async function listAllBatchRequests(token: string): Promise<(BatchChangeRequest & { userId: number })[]> {
+  const rows = await strapiAll<RequestRow>(token, "/batch-change-requests", NEWEST);
+  return rows.map((r) => ({ ...view(r), userId: r.user?.id ?? 0 }));
 }
 
 export async function setBatchRequestStatus(
-  _token: string,
-  userId: number,
+  token: string,
+  _userId: number,
   requestId: string,
   status: Exclude<RequestStatus, "pending">
 ): Promise<BatchChangeRequest | null> {
-  const r = userStore("schedule-requests", userId, seed).requests.find((x) => x.id === requestId);
-  if (!r) return null;
-  r.status = status;
-  return { ...r };
+  try {
+    const json = await strapi<{ data: RequestRow }>(token, `/batch-change-requests/${encodeURIComponent(requestId)}`, {
+      method: "PUT",
+      body: { data: { status } },
+    });
+    return view(json.data);
+  } catch (error) {
+    if (isNotFound(error)) return null;
+    throw error;
+  }
 }
 
 const emptyPlan = (): HybridPlan => ({ morning: {}, noon: {}, evening: {} });
 
-export async function getHybridPlan(_token: string): Promise<HybridPlan> {
-  return structuredClone(sharedStore("hybrid-plan", emptyPlan));
+export async function getHybridPlan(token: string): Promise<HybridPlan> {
+  try {
+    const json = await strapi<{ data: { plan?: HybridPlan | null } | null }>(token, "/hybrid-plan");
+    return { ...emptyPlan(), ...(json?.data?.plan ?? {}) };
+  } catch (error) {
+    if (isNotFound(error)) return emptyPlan();
+    throw error;
+  }
 }
 
-export async function saveHybridPlan(_token: string, plan: HybridPlan): Promise<HybridPlan> {
-  setSharedStore("hybrid-plan", structuredClone(plan));
-  return structuredClone(plan);
+export async function saveHybridPlan(token: string, plan: HybridPlan): Promise<HybridPlan> {
+  const json = await strapi<{ data: { plan: HybridPlan } }>(token, "/hybrid-plan", { method: "PUT", body: { data: { plan } } });
+  return { ...emptyPlan(), ...json.data.plan };
 }

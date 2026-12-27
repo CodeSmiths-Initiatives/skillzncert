@@ -683,6 +683,56 @@ export interface ApiAuthorAuthor extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiBatchChangeRequestBatchChangeRequest
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'batch_change_requests';
+  info: {
+    description: 'A student asking to move to another class time';
+    displayName: 'Batch Change Request';
+    pluralName: 'batch-change-requests';
+    singularName: 'batch-change-request';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    decidedAt: Schema.Attribute.DateTime;
+    fromTimeBatch: Schema.Attribute.Enumeration<['morning', 'noon', 'evening']>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::batch-change-request.batch-change-request'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    reason: Schema.Attribute.Text &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 500;
+        minLength: 10;
+      }>;
+    status: Schema.Attribute.Enumeration<['pending', 'approved', 'declined']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'pending'>;
+    studentName: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 120;
+      }>;
+    toTimeBatch: Schema.Attribute.Enumeration<['morning', 'noon', 'evening']> &
+      Schema.Attribute.Required;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    user: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
+  };
+}
+
 export interface ApiCategoryCategory extends Struct.CollectionTypeSchema {
   collectionName: 'categories';
   info: {
@@ -849,6 +899,8 @@ export interface ApiEnrollmentEnrollment extends Struct.CollectionTypeSchema {
       Schema.Attribute.SetMinMaxLength<{
         maxLength: 60;
       }>;
+    hybridDays: Schema.Attribute.JSON;
+    hybridDaysUpdatedAt: Schema.Attribute.DateTime;
     isPaymentDone: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     lastName: Schema.Attribute.String &
       Schema.Attribute.Required &
@@ -941,6 +993,7 @@ export interface ApiEnrollmentEnrollment extends Struct.CollectionTypeSchema {
         'Zamfara',
       ]
     >;
+    timeBatch: Schema.Attribute.Enumeration<['morning', 'noon', 'evening']>;
     universityAttending: Schema.Attribute.String;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
@@ -979,6 +1032,35 @@ export interface ApiGlobalGlobal extends Struct.SingleTypeSchema {
     publishedAt: Schema.Attribute.DateTime;
     siteDescription: Schema.Attribute.Text & Schema.Attribute.Required;
     siteName: Schema.Attribute.String & Schema.Attribute.Required;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiHybridPlanHybridPlan extends Struct.SingleTypeSchema {
+  collectionName: 'hybrid_plans';
+  info: {
+    description: 'Which weekdays are online or in person, per class time';
+    displayName: 'Hybrid Plan';
+    pluralName: 'hybrid-plans';
+    singularName: 'hybrid-plan';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::hybrid-plan.hybrid-plan'
+    > &
+      Schema.Attribute.Private;
+    plan: Schema.Attribute.JSON;
+    publishedAt: Schema.Attribute.DateTime;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -1823,11 +1905,13 @@ declare module '@strapi/strapi' {
       'api::article.article': ApiArticleArticle;
       'api::audit-log.audit-log': ApiAuditLogAuditLog;
       'api::author.author': ApiAuthorAuthor;
+      'api::batch-change-request.batch-change-request': ApiBatchChangeRequestBatchChangeRequest;
       'api::category.category': ApiCategoryCategory;
       'api::data-delivery.data-delivery': ApiDataDeliveryDataDelivery;
       'api::data-line-request.data-line-request': ApiDataLineRequestDataLineRequest;
       'api::enrollment.enrollment': ApiEnrollmentEnrollment;
       'api::global.global': ApiGlobalGlobal;
+      'api::hybrid-plan.hybrid-plan': ApiHybridPlanHybridPlan;
       'api::payment-due.payment-due': ApiPaymentDuePaymentDue;
       'api::payment.payment': ApiPaymentPayment;
       'api::support-ticket.support-ticket': ApiSupportTicketSupportTicket;

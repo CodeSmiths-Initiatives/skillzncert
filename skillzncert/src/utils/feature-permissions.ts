@@ -26,6 +26,12 @@ export const AUTHENTICATED_FEATURE_PERMISSIONS: string[] = [
   'api::data-line-request.data-line-request.find',
   'api::data-line-request.data-line-request.create',
   'api::data-line-request.data-line-request.update',
+  // Class time changes and hybrid days (hybrid days are saved on the student's own enrollment)
+  'api::batch-change-request.batch-change-request.find',
+  'api::batch-change-request.batch-change-request.create',
+  'api::batch-change-request.batch-change-request.update',
+  'api::hybrid-plan.hybrid-plan.find',
+  'api::hybrid-plan.hybrid-plan.update',
 ];
 
 export async function grantFeaturePermissions(strapi: any) {

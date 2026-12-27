@@ -38,6 +38,17 @@ export function cleanApplicationFields(data: Record<string, any>): string | null
     data.preferredDays = days.length ? days : null;
   }
 
+  if ("hybridDays" in data) {
+    const days = data.hybridDays;
+    if (days !== null && (!Array.isArray(days) || days.some((d) => !DAYS.includes(d)))) {
+      return "Choose your in-person days from Monday to Saturday.";
+    }
+    data.hybridDays = days ? [...new Set(days)] : null;
+    data.hybridDaysUpdatedAt = new Date().toISOString();
+  } else {
+    delete data.hybridDaysUpdatedAt;
+  }
+
   for (const field of ["preferredStartDate", "dateOfBirth"]) {
     if (field in data && data[field] !== null && !validDate(data[field])) {
       return field === "dateOfBirth" ? "Enter a valid date of birth." : "Enter a valid start date.";

@@ -237,9 +237,75 @@ async function freeData(strapi) {
   process.env.ADMIN_USER_IDS = '1';
 }
 
+async function classTimes(strapi) {
+  console.log('\nModule 5: class time changes and hybrid days');
+  const perms = ['api::batch-change-request.batch-change-request.create', 'api::hybrid-plan.hybrid-plan.find'];
+  check('Strapi gives students these permissions by itself', perms.every((p) => strapi.bootPermissions.has(p)), 'missing');
+
+  const staff = await makeUser(strapi, 'staff5');
+  process.env.ADMIN_USER_IDS = String(staff.id);
+  const jide = await makeUser(strapi, 'jide');
+  const kemi = await makeUser(strapi, 'kemi');
+  const nobody = await makeUser(strapi, 'nobody');
+  const enrol = {};
+  for (const u of [jide, kemi]) {
+    const made = await api(u.jwt, 'POST', '/enrollments', { data: { firstName: u.username, lastName: 'Test', phoneNumber: '8012345678', numberForData: '8012345678', passport: (await makeFile(strapi, `p${u.id}`)).id, schoolIdCard: (await makeFile(strapi, `c${u.id}`)).id } });
+    if (made.status >= 300) throw new Error(`test setup: ${made.message}`);
+    enrol[u.username] = made.json.data.documentId;
+  }
+
+  let r = await api(jide.jwt, 'PUT', `/enrollments/${enrol.jide}`, { data: { timeBatch: 'evening' } });
+  check("a student can't move themselves to another class time", r.status === 403, r.status);
+
+  const service = loadWebsiteService('lib/services/schedule-request.service.ts');
+  if (!service) {
+    console.log('  (website packages not installed: skipping the website service checks)');
+    return;
+  }
+  const req = await service.createBatchChangeRequest(jide.jwt, jide.id, { fromTimeBatch: null, toTimeBatch: 'evening', reason: 'I work in the mornings now.' });
+  check('a student can ask to change class time', req.status === 'pending' && req.studentName === 'jide', JSON.stringify(req));
+  r = await api(jide.jwt, 'POST', '/batch-change-requests', { data: { toTimeBatch: 'noon', reason: 'Changed my mind again.' } });
+  check('a second pending request gets a readable message', r.status === 400 && /waiting for approval/.test(r.message), `${r.status} ${r.message}`);
+  r = await api(nobody.jwt, 'POST', '/batch-change-requests', { data: { toTimeBatch: 'noon', reason: 'No application at all here.' } });
+  check('a student without an application gets a readable message', r.status === 400 && /application/.test(r.message), `${r.status} ${r.message}`);
+  check("other students can't see the request", (await service.fetchBatchChangeRequests(kemi.jwt, kemi.id)).length === 0, 'saw it');
+  r = await api(jide.jwt, 'PUT', `/batch-change-requests/${req.id}`, { data: { status: 'approved' } });
+  check("a student can't approve their own request", r.status === 403, r.status);
+
+  const all = await service.listAllBatchRequests(staff.jwt);
+  check('staff see every request with its student', all.length === 1 && all[0].userId === jide.id, JSON.stringify(all));
+  const approved = await service.setBatchRequestStatus(staff.jwt, jide.id, req.id, 'approved');
+  check('staff can approve a request', approved?.status === 'approved', approved?.status);
+  const moved = await strapi.db.query('api::enrollment.enrollment').findOne({ where: { documentId: enrol.jide } });
+  check("approving moves the student's class time", moved.timeBatch === 'evening', moved.timeBatch);
+  r = await api(jide.jwt, 'POST', '/batch-change-requests', { data: { toTimeBatch: 'evening', reason: 'Asking for the same time.' } });
+  check('asking for the time you already have gets a readable message', r.status === 400 && /already in/.test(r.message), `${r.status} ${r.message}`);
+  check('a missing request is handled', (await service.setBatchRequestStatus(staff.jwt, jide.id, 'nope', 'declined')) === null, 'threw');
+
+  let days = await service.fetchHybridDays(jide.jwt, jide.id);
+  check('in-person days start empty', days.inPersonDays.length === 0 && days.updatedAt === null, JSON.stringify(days));
+  days = await service.saveHybridDays(jide.jwt, jide.id, ['Tue', 'Thu']);
+  check('a student can save their in-person days', days.inPersonDays.join() === 'Tue,Thu' && Boolean(days.updatedAt), JSON.stringify(days));
+  r = await api(jide.jwt, 'PUT', `/enrollments/${enrol.jide}`, { data: { hybridDays: ['Sun'] } });
+  check('an unknown day gets a readable message', r.status === 400 && /in-person days/.test(r.message), `${r.status} ${r.message}`);
+  check("one student's days don't affect another", (await service.fetchHybridDays(kemi.jwt, kemi.id)).inPersonDays.length === 0, 'shared');
+
+  let plan = await service.getHybridPlan(jide.jwt);
+  check('the day plan starts empty', JSON.stringify(plan) === '{"morning":{},"noon":{},"evening":{}}', JSON.stringify(plan));
+  r = await api(jide.jwt, 'PUT', '/hybrid-plan', { data: { plan: { morning: {}, noon: {}, evening: {} } } });
+  check("a student can't change the day plan", r.status === 403, r.status);
+  await service.saveHybridPlan(staff.jwt, { morning: { Mon: 'physical', Wed: 'online' }, noon: {}, evening: { Sat: 'physical' } });
+  plan = await service.getHybridPlan(kemi.jwt);
+  check('staff can save the day plan and students see it', plan.morning.Mon === 'physical' && plan.evening.Sat === 'physical', JSON.stringify(plan));
+  r = await api(staff.jwt, 'PUT', '/hybrid-plan', { data: { plan: { morning: { Mon: 'sometimes' }, noon: {}, evening: {} } } });
+  check('a broken day plan gets a readable message', r.status === 400 && /isn't valid/.test(r.message), `${r.status} ${r.message}`);
+  process.env.ADMIN_USER_IDS = '1';
+}
+
 runTests(async (strapi) => {
   await applicationFields(strapi);
   await announcements(strapi);
   await supportTickets(strapi);
   await freeData(strapi);
+  await classTimes(strapi);
 });

@@ -1,0 +1,16 @@
+{
+  "kind": "singleType",
+  "collectionName": "hybrid_plans",
+  "info": {
+    "singularName": "hybrid-plan",
+    "pluralName": "hybrid-plans",
+    "displayName": "Hybrid Plan",
+    "description": "Which weekdays are online or in person, per class time"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "attributes": {
+    "plan": { "type": "json" }
+  }
+}

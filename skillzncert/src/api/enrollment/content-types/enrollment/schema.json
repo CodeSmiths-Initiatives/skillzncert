@@ -221,6 +221,20 @@
         "images",
         "files"
       ]
+    },
+    "timeBatch": {
+      "type": "enumeration",
+      "enum": [
+        "morning",
+        "noon",
+        "evening"
+      ]
+    },
+    "hybridDays": {
+      "type": "json"
+    },
+    "hybridDaysUpdatedAt": {
+      "type": "datetime"
     }
   }
 }
