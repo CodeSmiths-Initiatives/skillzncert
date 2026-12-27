@@ -44,3 +44,21 @@ export const GRADUATE_PLANS_ENABLED =
 
 /** Shown when a Graduate plan is requested while the switch is off. */
 export const GRADUATE_PLANS_OFF = "Graduate plans aren't available yet. Please choose another category or contact us.";
+
+/**
+ * Finance tools: Revenue sharing and Payment settings. Shown only when this AND
+ * NEXT_PUBLIC_ENABLE_NEW_FEATURES are on. Keep off until finance confirms the partners and
+ * percentages (entered in Strapi as Revenue Partners) and the draft prices.
+ * Payment settings is a draft editor: checkout keeps charging lib/payment-plans.ts.
+ *
+ * Off by default. Set NEXT_PUBLIC_ENABLE_FINANCE_TOOLS=true to turn it on (rebuild needed).
+ */
+export const FINANCE_TOOLS_ENABLED =
+  NEW_FEATURES_ENABLED && process.env.NEXT_PUBLIC_ENABLE_FINANCE_TOOLS === "true";
+
+export const FINANCE_TOOLS_OFF = "Revenue sharing and payment settings aren't switched on yet.";
+
+/** Call at the top of the Revenue sharing and Payment settings pages. */
+export function requireFinanceTools(): void {
+  if (!FINANCE_TOOLS_ENABLED) notFound();
+}

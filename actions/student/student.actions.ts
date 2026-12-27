@@ -5,11 +5,12 @@
  * Every action: flag must be on, the student comes from the verified session on the server
  * (never an id from the browser), input is validated, errors are readable.
  */
+import { StrapiError } from "@/lib/services/strapi";
 import { requireUser } from "@/lib/auth/guards";
 import { normalisePhone, PHONE_ERROR } from "@/lib/application/phone";
 import { NEW_FEATURES_ENABLED } from "@/lib/config/features";
 import { fetchAnnouncements, markAnnouncementRead } from "@/lib/services/announcement.service";
-import { createDataLineRequest, fetchDataDeliveries, fetchDataLineRequests } from "@/lib/services/free-data.service";
+import { createDataLineRequest, fetchCurrentDataLine, fetchDataDeliveries, fetchDataLineRequests } from "@/lib/services/free-data.service";
 import { fetchReferralSummary } from "@/lib/services/referral.service";
 import {
   createBatchChangeRequest,
@@ -52,6 +53,10 @@ async function run<T>(fn: (s: { userId: number; token: string; username: string;
     return { ok: true, data: await fn({ userId: s.user.id, token: s.token, username: s.user.username, email: s.user.email }) };
   } catch (error) {
     console.error("[student action]", error);
+    // Strapi's own refusals are written to be shown (e.g. "You already have a change waiting")
+    if (error instanceof StrapiError && error.status >= 400 && error.status < 500 && error.status !== 401) {
+      return { ok: false, message: error.message };
+    }
     return { ok: false, message: FAILED };
   }
 }
@@ -106,12 +111,13 @@ export async function getFreeDataAction(): Promise<Result<{ deliveries: DataDeli
     const enrollment = await getEnrollmentData(userId, token);
     if (!enrollment || !enrollment.isPaymentDone) return { deliveries: [], requests: [], network: "", number: "" };
     const network = (NETWORKS.includes(enrollment.preferredNetwork as DataNetwork) ? enrollment.preferredNetwork : "Mtn") as DataNetwork;
-    return {
-      deliveries: await fetchDataDeliveries(token, userId, { network, number: enrollment.numberForData, startDate: enrollment.createdAt }),
-      requests: await fetchDataLineRequests(token, userId),
-      network,
-      number: enrollment.numberForData,
-    };
+    const original = { network, number: normalisePhone(enrollment.numberForData) ?? enrollment.numberForData };
+    const [deliveries, requests, line] = await Promise.all([
+      fetchDataDeliveries(token, userId, { ...original, startDate: enrollment.createdAt }),
+      fetchDataLineRequests(token, userId),
+      fetchCurrentDataLine(token, original),
+    ]);
+    return { deliveries, requests, network: line.network, number: line.number };
   });
 }
 export async function requestDataLineChangeAction(input: { network: unknown; number: unknown }): Promise<Result<DataLineChangeRequest>> {

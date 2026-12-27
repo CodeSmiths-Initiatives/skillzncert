@@ -1,5 +1,6 @@
 "use client";
 
+import { nameError } from "@/lib/application/name-rule";
 import { useState, useTransition } from "react";
 import { updateEnrollmentAction } from "@/actions/enrollment/update-enrollment.actions";
 import { useToast } from "@/components/toast/ToastContext";
@@ -51,12 +52,6 @@ export function formFromEnrollment(e: EnrollmentData): ProfileForm {
     numberForData: e.numberForData ?? "",
     referralCode: e.referralCode ?? "",
   };
-}
-
-function nameError(v: string, label: string): string | undefined {
-  if (!v.trim()) return `Enter your ${label.toLowerCase()}.`;
-  if (!/^[a-zA-Z]+$/.test(v)) return `${label} can only contain letters (A–Z), with no spaces.`;
-  if (v.length < 2 || v.length > 20) return `${label} must be 2–20 letters long.`;
 }
 
 export function useProfile(enrollment: EnrollmentData, onSaved: () => void) {

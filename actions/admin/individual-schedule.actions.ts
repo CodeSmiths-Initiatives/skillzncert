@@ -5,6 +5,7 @@
  * requireAdmin(). Students and batches are read from the real enrollments (server token);
  * the schedules themselves live in the mock service until Strapi has the content type.
  */
+import { StrapiError } from "@/lib/services/strapi";
 import { requireAdmin } from "@/lib/auth/guards";
 import { adminReadToken } from "@/lib/auth/admin-token";
 import { NEW_FEATURES_ENABLED } from "@/lib/config/features";
@@ -35,7 +36,8 @@ export async function adminListIndividualSchedulesAction(): Promise<Result<{ sch
   if (!g.ok) return g;
   const token = adminReadToken(g.token);
   try {
-    const [schedules, first] = await Promise.all([fetchIndividualSchedules(token), fetchPaginatedEnrollments(token, { pageSize: 1 })]);
+    // Schedules are read with the admin's own login (the server token doesn't cover them)
+    const [schedules, first] = await Promise.all([fetchIndividualSchedules(g.token), fetchPaginatedEnrollments(token, { pageSize: 1 })]);
     const names = Array.from({ length: first.counts.activeBatches }, (_, i) => `Batch ${i + 1}`);
     const totals = await Promise.all(names.map((b) => fetchPaginatedEnrollments(token, { batch: b, pageSize: 1 }).then((r) => r.pagination.total)));
     return {
@@ -106,7 +108,13 @@ export async function adminSaveIndividualSchedulesAction(target: SaveTarget, raw
     return { ok: false, message: UNREACHABLE };
   }
 
-  const existing = new Set((await fetchIndividualSchedules(token)).map((s) => s.userId));
+  let existing: Set<number>;
+  try {
+    existing = new Set((await fetchIndividualSchedules(g.token)).map((s) => s.userId));
+  } catch (error) {
+    console.error("[individual schedules] existing", error);
+    return { ok: false, message: UNREACHABLE };
+  }
   const now = new Date().toISOString();
   let skippedExisting = 0;
   let skippedNoAccount = 0;
@@ -136,7 +144,13 @@ export async function adminSaveIndividualSchedulesAction(target: SaveTarget, raw
   if (!entries.length) {
     return { ok: false, message: skippedExisting ? "Everyone in this batch already has a personal schedule. Untick “Skip” to replace them." : "None of these students has a portal account yet." };
   }
-  await saveIndividualSchedules(token, entries);
+  try {
+    await saveIndividualSchedules(g.token, entries);
+  } catch (error) {
+    console.error("[individual schedules] save", error);
+    if (error instanceof StrapiError && error.status === 400) return { ok: false, message: error.message };
+    return { ok: false, message: UNREACHABLE };
+  }
   return { ok: true, data: { saved: entries.length, skippedExisting, skippedNoAccount, names: entries.slice(0, 3).map((x) => x.studentName) } };
 }
 
@@ -144,6 +158,12 @@ export async function adminRemoveIndividualScheduleAction(userId: unknown): Prom
   const g = await guard();
   if (!g.ok) return g;
   if (typeof userId !== "number" || !Number.isInteger(userId) || userId <= 0) return { ok: false, message: "We couldn't find that schedule." };
-  const removed = await removeIndividualSchedule(adminReadToken(g.token), userId);
+  let removed: boolean;
+  try {
+    removed = await removeIndividualSchedule(g.token, userId);
+  } catch (error) {
+    console.error("[individual schedules] remove", error);
+    return { ok: false, message: UNREACHABLE };
+  }
   return removed ? { ok: true, data: null } : { ok: false, message: "That schedule was already removed. Refresh the list." };
 }

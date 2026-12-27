@@ -1,0 +1,22 @@
+{
+  "kind": "collectionType",
+  "collectionName": "batch_change_requests",
+  "info": {
+    "singularName": "batch-change-request",
+    "pluralName": "batch-change-requests",
+    "displayName": "Batch Change Request",
+    "description": "A student asking to move to another class time"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "attributes": {
+    "user": { "type": "relation", "relation": "manyToOne", "target": "plugin::users-permissions.user" },
+    "fromTimeBatch": { "type": "enumeration", "enum": ["morning", "noon", "evening"] },
+    "toTimeBatch": { "type": "enumeration", "enum": ["morning", "noon", "evening"], "required": true },
+    "reason": { "type": "text", "required": true, "minLength": 10, "maxLength": 500 },
+    "status": { "type": "enumeration", "enum": ["pending", "approved", "declined"], "default": "pending", "required": true },
+    "studentName": { "type": "string", "maxLength": 120 },
+    "decidedAt": { "type": "datetime" }
+  }
+}

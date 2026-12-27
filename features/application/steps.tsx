@@ -1,5 +1,6 @@
 "use client";
 
+import { NAME_MAX_LENGTH } from "@/lib/application/name-rule";
 import {
   AlertTriangle,
   BookOpen,
@@ -194,7 +195,7 @@ export function PersonalStep({ api, email, emailInput, emailHint, flush }: StepP
           id="firstName"
           autoComplete="given-name"
           placeholder="e.g. Bola"
-          maxLength={20}
+          maxLength={NAME_MAX_LENGTH}
           value={form.firstName}
           onChange={(e) => setField("firstName", e.target.value)}
           onBlur={() => touch("firstName")}
@@ -206,7 +207,7 @@ export function PersonalStep({ api, email, emailInput, emailHint, flush }: StepP
           id="lastName"
           autoComplete="family-name"
           placeholder="e.g. Kale"
-          maxLength={20}
+          maxLength={NAME_MAX_LENGTH}
           value={form.lastName}
           onChange={(e) => setField("lastName", e.target.value)}
           onBlur={() => touch("lastName")}

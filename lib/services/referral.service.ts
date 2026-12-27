@@ -1,18 +1,13 @@
 import "server-only";
-/* eslint-disable @typescript-eslint/no-unused-vars -- mock services keep the real call signature (token) */
+/* eslint-disable @typescript-eslint/no-unused-vars -- keeps the call signature the action already uses */
 import type { ReferralSummary } from "@/lib/types/referral.types";
-import { daysAgo, userStore } from "./mock-store";
+import { strapi } from "./strapi";
 
 /**
- * MOCK — referrals. Future Strapi: a `referralCode` per student and
- * GET /api/enrollments?filters[referralCode]=<code> (masked names). See BACKEND_TODO.md.
+ * Referrals: GET /api/referrals/me returns the student's own code and the people who applied
+ * with it (first name + initial only). The code is made by Strapi and can't be changed.
  */
-export async function fetchReferralSummary(_token: string, userId: number, username: string): Promise<ReferralSummary> {
-  return userStore("referrals", userId, () => ({
-    code: `SNC-${username.replace(/[^a-z0-9]/gi, "").slice(0, 4).toUpperCase() || "STUD"}${String(userId).padStart(3, "0")}`,
-    referrals: [
-      { id: "ref_1", name: "Ade O.", joinedAt: daysAgo(12), status: "paid" as const },
-      { id: "ref_2", name: "Chioma N.", joinedAt: daysAgo(4), status: "applied" as const },
-    ],
-  }));
+export async function fetchReferralSummary(token: string, _userId: number, _username: string): Promise<ReferralSummary> {
+  const json = await strapi<{ data: ReferralSummary }>(token, "/referrals/me");
+  return json.data;
 }

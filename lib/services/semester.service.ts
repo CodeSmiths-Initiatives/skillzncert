@@ -1,65 +1,98 @@
 import "server-only";
-/* eslint-disable @typescript-eslint/no-unused-vars -- mock services keep the real call signature (token) */
 import {
   DEFAULT_SETTINGS,
-  defaultSemesters,
   type SemesterSettings,
   type Session,
   type Sessions,
   type StudentSemester,
 } from "@/lib/semester/semesters";
-import { setSharedStore, sharedStore } from "./mock-store";
+import { isNotFound, strapi, strapiAll } from "./strapi";
 
 /**
- * MOCK — academic sessions, semester settings and each student's semester record (keyed by
- * user id). Future Strapi: academic-session, academic-setting, enrollment semester fields and
- * semester-move (BACKEND_TODO.md). Lives in server memory.
+ * Semesters in Strapi: academic sessions (/api/academic-sessions, one current), the academic
+ * settings (/api/academic-setting) and one semester record per student (/api/semester-records,
+ * saved in bulk). Admin calls use the admin's own login (the server token doesn't cover these).
  */
-const seedSessions = (): Sessions => ({ current: "2026/2027", list: [{ key: "2026/2027", semesters: defaultSemesters("2026-06-01", 3) }] });
-const sessions = () => sharedStore<Sessions>("semester-sessions", seedSessions);
-const settings = () => sharedStore<SemesterSettings>("semester-settings", () => ({ ...DEFAULT_SETTINGS }));
-const records = () => sharedStore<Map<number, StudentSemester>>("semester-records", () => new Map());
+type SessionRow = { documentId: string; key: string; semesters: Session["semesters"]; isCurrent?: boolean | null };
+type RecordRow = Omit<StudentSemester, "userId"> & { documentId: string; user?: { id: number } | null };
 
-export async function fetchSessions(_token: string): Promise<Sessions> {
-  return structuredClone(sessions());
+function toSessions(rows: SessionRow[]): Sessions {
+  const list = [...rows].sort((a, b) => a.key.localeCompare(b.key)).map((r) => ({ key: r.key, semesters: r.semesters }));
+  const current = rows.find((r) => r.isCurrent)?.key ?? list.at(-1)?.key ?? "";
+  return { current, list };
 }
 
-export async function saveSession(_token: string, session: Session, makeCurrent: boolean): Promise<Sessions> {
-  const s = sessions();
-  const list = s.list.filter((x) => x.key !== session.key).concat(structuredClone(session));
-  setSharedStore<Sessions>("semester-sessions", { current: makeCurrent ? session.key : s.current, list });
-  return fetchSessions(_token);
+const toRecord = (r: RecordRow, userId?: number): StudentSemester => ({
+  userId: r.user?.id ?? userId ?? 0,
+  semester: r.semester,
+  status: r.status,
+  since: r.since,
+  session: r.session ?? "",
+  completedAt: r.completedAt ?? null,
+  enrolledAt: r.enrolledAt,
+  history: r.history ?? [],
+});
+
+export async function fetchSessions(token: string): Promise<Sessions> {
+  return toSessions(await strapiAll<SessionRow>(token, "/academic-sessions", { sort: "key:asc" }));
 }
 
-export async function deleteSession(_token: string, key: string): Promise<Sessions> {
-  const s = sessions();
-  setSharedStore<Sessions>("semester-sessions", { ...s, list: s.list.filter((x) => x.key !== key) });
-  return fetchSessions(_token);
+export async function saveSession(token: string, session: Session, makeCurrent: boolean): Promise<Sessions> {
+  const json = await strapi<{ data: SessionRow[] }>(token, "/academic-sessions/save", {
+    method: "POST",
+    body: { data: { key: session.key, semesters: session.semesters, makeCurrent } },
+  });
+  return toSessions(json.data);
 }
 
-export async function setCurrentSession(_token: string, key: string): Promise<Sessions> {
-  setSharedStore<Sessions>("semester-sessions", { ...sessions(), current: key });
-  return fetchSessions(_token);
+export async function deleteSession(token: string, key: string): Promise<Sessions> {
+  const rows = await strapiAll<SessionRow>(token, "/academic-sessions", { "filters[key][$eq]": key });
+  if (!rows[0]) return fetchSessions(token);
+  await strapi(token, `/academic-sessions/${encodeURIComponent(rows[0].documentId)}`, { method: "DELETE" });
+  return fetchSessions(token);
 }
 
-export async function fetchSemesterSettings(_token: string): Promise<SemesterSettings> {
-  return { ...settings() };
+export async function setCurrentSession(token: string, key: string): Promise<Sessions> {
+  const json = await strapi<{ data: SessionRow[] }>(token, "/academic-sessions/current", { method: "POST", body: { data: { key } } });
+  return toSessions(json.data);
 }
 
-export async function saveSemesterSettings(_token: string, value: SemesterSettings): Promise<SemesterSettings> {
-  setSharedStore("semester-settings", { ...value });
+export async function fetchSemesterSettings(token: string): Promise<SemesterSettings> {
+  try {
+    const json = await strapi<{ data: Partial<SemesterSettings> | null }>(token, "/academic-setting");
+    const s = json?.data ?? {};
+    return {
+      lengthMonths: s.lengthMonths ?? DEFAULT_SETTINGS.lengthMonths,
+      graceDays: s.graceDays ?? DEFAULT_SETTINGS.graceDays,
+      holdUntilPaid: s.holdUntilPaid ?? DEFAULT_SETTINGS.holdUntilPaid,
+      requireNote: s.requireNote ?? DEFAULT_SETTINGS.requireNote,
+      showToStudents: s.showToStudents ?? DEFAULT_SETTINGS.showToStudents,
+      notify: s.notify ?? DEFAULT_SETTINGS.notify,
+    };
+  } catch (error) {
+    // Never saved yet: the defaults apply
+    if (isNotFound(error)) return { ...DEFAULT_SETTINGS };
+    throw error;
+  }
+}
+
+export async function saveSemesterSettings(token: string, value: SemesterSettings): Promise<SemesterSettings> {
+  await strapi(token, "/academic-setting", { method: "PUT", body: { data: value } });
   return { ...value };
 }
 
-export async function fetchSemesterRecords(_token: string): Promise<Map<number, StudentSemester>> {
-  return new Map([...records()].map(([k, v]) => [k, structuredClone(v)]));
+export async function fetchSemesterRecords(token: string): Promise<Map<number, StudentSemester>> {
+  const rows = await strapiAll<RecordRow>(token, "/semester-records");
+  return new Map(rows.map((r) => [r.user?.id ?? 0, toRecord(r)]));
 }
 
-export async function fetchSemesterRecord(_token: string, userId: number): Promise<StudentSemester | null> {
-  const r = records().get(userId);
-  return r ? structuredClone(r) : null;
+export async function fetchSemesterRecord(token: string, userId: number): Promise<StudentSemester | null> {
+  const rows = await strapiAll<RecordRow>(token, "/semester-records");
+  return rows[0] ? toRecord(rows[0], userId) : null;
 }
 
-export async function saveSemesterRecords(_token: string, list: StudentSemester[]): Promise<void> {
-  for (const r of list) records().set(r.userId, structuredClone(r));
+/** Saves every record in one go (a promotion of a whole class never half-applies). */
+export async function saveSemesterRecords(token: string, list: StudentSemester[]): Promise<void> {
+  if (!list.length) return;
+  await strapi(token, "/semester-records/bulk", { method: "POST", body: { data: { records: list } } });
 }

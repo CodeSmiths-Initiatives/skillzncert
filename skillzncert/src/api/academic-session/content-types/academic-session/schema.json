@@ -1,0 +1,18 @@
+{
+  "kind": "collectionType",
+  "collectionName": "academic_sessions",
+  "info": {
+    "singularName": "academic-session",
+    "pluralName": "academic-sessions",
+    "displayName": "Academic Session",
+    "description": "An academic year (e.g. 2026/2027) with its four semesters"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "attributes": {
+    "key": { "type": "string", "required": true, "unique": true, "regex": "^\\d{4}/\\d{4}$" },
+    "semesters": { "type": "json", "required": true },
+    "isCurrent": { "type": "boolean", "default": false }
+  }
+}

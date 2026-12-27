@@ -1,95 +1,79 @@
 import "server-only";
-/* eslint-disable @typescript-eslint/no-unused-vars -- mock services keep the real call signature (token) */
 import type { Announcement, AnnouncementAudience, AnnouncementInput } from "@/lib/types/announcement.types";
-import { daysAgo, mockId, sharedStore, userStore } from "./mock-store";
+import { isNotFound, strapi, strapiAll } from "./strapi";
 
 /**
- * MOCK — announcements: one shared list (admins post) + a read state per student.
- * Signatures match the future Strapi calls (GET/POST/PUT/DELETE /api/announcements,
- * POST /api/announcement-reads). See BACKEND_TODO.md.
+ * Announcements in Strapi: one shared list (staff post) + read marks per student
+ * (/api/announcement-reads, limited to the signed-in student's own by Strapi).
  */
-type Stored = Omit<Announcement, "read" | "important">;
+type Row = AnnouncementInput & { documentId: string; createdAt: string };
+type ReadRow = { announcement?: { documentId: string } | null };
 
-function seed(): Stored[] {
-  return [
-    {
-      id: "ann_welcome",
-      title: "Welcome to the new student portal",
-      body: "Your classes, payments and profile are now all in one place. Tell us what you think through Support.",
-      category: "general",
-      priority: "normal",
-      pinned: true,
-      audience: "all",
-      publishedAt: daysAgo(1),
-    },
-    {
-      id: "ann_lab",
-      title: "Packet Tracer lab this Saturday",
-      body: "Bring your laptop with Cisco Packet Tracer installed. We'll build a small office network together.",
-      category: "class",
-      priority: "important",
-      pinned: false,
-      audience: "all",
-      publishedAt: daysAgo(3),
-    },
-    {
-      id: "ann_due",
-      title: "Instalment reminders",
-      body: "If you're on an instalment plan, you'll see your next due date on the Payments page. Pay before the due date to keep your place.",
-      category: "payment",
-      priority: "normal",
-      pinned: false,
-      audience: "all",
-      publishedAt: daysAgo(9),
-    },
-  ];
-}
+const SORT = { "sort[0]": "pinned:desc", "sort[1]": "createdAt:desc" };
 
-const list = () => sharedStore<Stored[]>("announcements", seed);
-const reads = (userId: number) => userStore<Set<string>>("announcement-reads", userId, () => new Set(["ann_due"]));
+const view = (a: Row, read: boolean): Announcement => ({
+  id: a.documentId,
+  title: a.title,
+  body: a.body,
+  category: a.category,
+  priority: a.priority,
+  pinned: Boolean(a.pinned),
+  audience: a.audience,
+  publishedAt: a.createdAt,
+  important: a.priority !== "normal",
+  read,
+});
 
-const order = (a: Stored, b: Stored) => Number(b.pinned) - Number(a.pinned) || +new Date(b.publishedAt) - +new Date(a.publishedAt);
-const view = (a: Stored, read: boolean): Announcement => ({ ...a, important: a.priority !== "normal", read });
-
-/** Student: announcements for their audience (category), newest first, pinned on top. */
+/** Student: announcements for their audience (category), pinned first, then newest. */
 export async function fetchAnnouncements(
-  _token: string,
-  userId: number,
+  token: string,
+  _userId: number,
   audience?: Exclude<AnnouncementAudience, "all">
 ): Promise<Announcement[]> {
-  const r = reads(userId);
-  return list()
-    .filter((a) => a.audience === "all" || a.audience === audience)
-    .sort(order)
-    .map((a) => view(a, r.has(a.id)));
+  const audienceFilter = audience
+    ? { "filters[$or][0][audience][$eq]": "all", "filters[$or][1][audience][$eq]": audience }
+    : { "filters[audience][$eq]": "all" };
+  const [rows, reads] = await Promise.all([
+    strapiAll<Row>(token, "/announcements", { ...SORT, ...audienceFilter }),
+    strapiAll<ReadRow>(token, "/announcement-reads", { "populate[announcement][fields][0]": "documentId" }),
+  ]);
+  const read = new Set(reads.map((r) => r.announcement?.documentId).filter(Boolean));
+  return rows.map((a) => view(a, read.has(a.documentId)));
 }
 
-export async function markAnnouncementRead(_token: string, userId: number, id: string): Promise<void> {
-  reads(userId).add(id);
+export async function markAnnouncementRead(token: string, _userId: number, id: string): Promise<void> {
+  await strapi(token, "/announcement-reads", { method: "POST", body: { data: { announcement: id } } });
 }
 
 /* ---- Admin ---- */
-export async function fetchAllAnnouncements(_token: string): Promise<Announcement[]> {
-  return [...list()].sort(order).map((a) => view(a, false));
+export async function fetchAllAnnouncements(token: string): Promise<Announcement[]> {
+  return (await strapiAll<Row>(token, "/announcements", SORT)).map((a) => view(a, false));
 }
 
-export async function createAnnouncement(_token: string, input: AnnouncementInput): Promise<Announcement> {
-  const a: Stored = { id: mockId("ann"), ...input, publishedAt: new Date().toISOString() };
-  list().unshift(a);
-  return view(a, false);
+export async function createAnnouncement(token: string, input: AnnouncementInput): Promise<Announcement> {
+  const json = await strapi<{ data: Row }>(token, "/announcements", { method: "POST", body: { data: input } });
+  return view(json.data, false);
 }
 
-export async function setAnnouncementPinned(_token: string, id: string, pinned: boolean): Promise<Announcement | null> {
-  const a = list().find((x) => x.id === id);
-  if (!a) return null;
-  a.pinned = pinned;
-  return view(a, false);
+export async function setAnnouncementPinned(token: string, id: string, pinned: boolean): Promise<Announcement | null> {
+  try {
+    const json = await strapi<{ data: Row }>(token, `/announcements/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: { data: { pinned } },
+    });
+    return view(json.data, false);
+  } catch (error) {
+    if (isNotFound(error)) return null;
+    throw error;
+  }
 }
 
-export async function deleteAnnouncement(_token: string, id: string): Promise<boolean> {
-  const l = list();
-  const i = l.findIndex((x) => x.id === id);
-  if (i < 0) return false;
-  l.splice(i, 1);
-  return true;
+export async function deleteAnnouncement(token: string, id: string): Promise<boolean> {
+  try {
+    await strapi(token, `/announcements/${encodeURIComponent(id)}`, { method: "DELETE" });
+    return true;
+  } catch (error) {
+    if (isNotFound(error)) return false;
+    throw error;
+  }
 }

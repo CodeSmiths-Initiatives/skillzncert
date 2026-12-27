@@ -13,15 +13,15 @@
   "attributes": {
     "firstName": {
       "type": "string",
-      "maxLength": 20,
+      "maxLength": 40,
       "required": true,
-      "regex": "^[A-Za-z]{2,50}$"
+      "regex": "^[A-Za-z][A-Za-z'-]{0,38}[A-Za-z]$"
     },
     "lastName": {
       "type": "string",
-      "maxLength": 20,
+      "maxLength": 40,
       "required": true,
-      "regex": "^[A-Za-z]{2,50}$"
+      "regex": "^[A-Za-z][A-Za-z'-]{0,38}[A-Za-z]$"
     },
     "phoneNumber": {
       "type": "string",
@@ -184,6 +184,62 @@
     },
     "referralCode": {
       "type": "string"
+    },
+    "highestQualification": {
+      "type": "string",
+      "maxLength": 60
+    },
+    "classMode": {
+      "type": "enumeration",
+      "enum": [
+        "Online",
+        "Physical",
+        "Hybrid"
+      ]
+    },
+    "preferredTime": {
+      "type": "enumeration",
+      "enum": [
+        "Morning Batch",
+        "Noon Batch",
+        "Evening Batch"
+      ]
+    },
+    "preferredDays": {
+      "type": "json"
+    },
+    "preferredStartDate": {
+      "type": "date"
+    },
+    "dateOfBirth": {
+      "type": "date"
+    },
+    "placementLetter": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": [
+        "images",
+        "files"
+      ]
+    },
+    "timeBatch": {
+      "type": "enumeration",
+      "enum": [
+        "morning",
+        "noon",
+        "evening"
+      ]
+    },
+    "hybridDays": {
+      "type": "json"
+    },
+    "hybridDaysUpdatedAt": {
+      "type": "datetime"
+    },
+    "myReferralCode": {
+      "type": "string",
+      "unique": true,
+      "maxLength": 20
     }
   }
 }

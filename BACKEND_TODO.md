@@ -1,6 +1,10 @@
 # Backend TODO
 
-> **Never enable `NEXT_PUBLIC_ENABLE_NEW_FEATURES` in production until the mock services are replaced — mock data lives in server memory.**
+> **All mock services are replaced with Strapi (new-features branch, modules 1–9).** To go live:
+> merge `new-features`, wait for Strapi Cloud to redeploy (it adds the new permissions to the
+> Authenticated role and the first academic session by itself), then set
+> `NEXT_PUBLIC_ENABLE_NEW_FEATURES=true` on Vercel and redeploy. Keep
+> `NEXT_PUBLIC_ENABLE_FINANCE_TOOLS` off until finance confirms partners and prices.
 
 Features built frontend-first. Each one has typed mock data in `lib/services/` with the same
 function signatures the real Strapi calls will use, and is hidden behind
@@ -89,6 +93,9 @@ taken before the change would be charged on Paystack and then rejected by Strapi
 
 ## New application fields (Module 4)
 
+> **Done in Strapi** (new-features module 1): the fields below exist on `enrollment`, and
+> `src/utils/application-fields.ts` cleans empty values and checks days, dates and age.
+
 Built in the application form (`features/application/`). Sent only when the flag is on
 (`lib/application/payload.ts` → `buildEnrollmentFormData(..., includeNewFields)`); with the
 flag off the payload is identical to before. `lib/services/enrollment.service.ts` copies any
@@ -113,15 +120,11 @@ turning the flag on**.
 - **Already sent today (not new):** `preferredLanguage`, `preferredNetwork`, `numberForData` — these existed before Module 4 and are always sent. The form now offers a language dropdown (English, Yoruba, Hausa, Igbo, French) instead of free text; the attribute stays a string.
 - **Not built (in the design, not requested):** "Notes for admissions".
 
-### Relax the name rule on `enrollment.firstName` / `lastName`
+### Name rule on `enrollment.firstName` / `lastName`
 
-Today Strapi requires `^[A-Za-z]{2,50}$` with `maxLength: 20`, which rejects names like
-"Ade-Ola" or "O'Brien". Change both attributes to:
-
-- **regex:** `^[A-Za-z][A-Za-z'-]{0,38}[A-Za-z]$` (letters, hyphens and apostrophes; starts and ends with a letter; 2–40 characters)
-- **maxLength:** `40`
-
-Then update the form rule in `lib/application/validation.ts` (`name()`), and the `maxLength={20}` on the name inputs in `features/application/steps.tsx`, to match. Until then the form keeps today's rule (letters only, 2–20) so Strapi never rejects a name the form accepted.
+**Done.** Strapi, the application form and the student Profile page share one rule
+(`lib/application/name-rule.ts`): letters, hyphens and apostrophes, starting and ending with a
+letter, 2–40 characters.
 
 ## Payments (Module 5)
 
@@ -301,17 +304,18 @@ dues with filters/paging on the server. Note the 100-enrollee lookup cap: names 
 beyond the first 100 fall back to the email on the payment.
 
 ### Plans & processing fee (payment settings editor)
-`plan` collection — `category` (enum online|siwes|post-secondary), `tier` (enum gold|silver|bronze),
-`planId` (string, unique), `name`, `amount`, `firstPayment`, `subsequentPayment` (integers, kobo),
-`instalments`, `intervalMonths` (integers), `features` (json), `active` (boolean).
-`payment-setting` single type — `processingFee` (integer, kobo). Then checkout reads these
-instead of `lib/payment-plans.ts` / `PLATFORM_FEE_KOBO`, and the preview editor
-(`lib/services/payment-settings.service.ts`) can write them. Admin role: full; Authenticated: find active plans.
+
+**Draft saved in Strapi** (new-features module 9): `payment-setting` single type (feeKobo, plans
+json, savedAt), staff only. Checkout still charges `lib/payment-plans.ts` + `PLATFORM_FEE_KOBO`;
+making checkout read these is a separate, finance-approved change. Behind
+`NEXT_PUBLIC_ENABLE_FINANCE_TOOLS`.
 
 ### Revenue sharing
-`revenue-partner` collection — `name`, `percent` (decimal), `active`, `effectiveFrom` (date);
-optional `revenue-payout` — `partner` (relation), `period`, `amount`, `paidAt`, `reference`.
-Until then the split lives in `lib/config/revenue-share.ts` (server-only, "confirm with finance").
+
+**Partners in Strapi** (new-features module 9): `revenue-partner` (name, percent, active,
+effectiveFrom), staff only, entered in the Strapi admin panel (Content Manager). The report uses the
+active partners once any exist (they must add up to 100%, or the page says so); until then it
+uses `lib/config/revenue-share.ts`. Behind `NEXT_PUBLIC_ENABLE_FINANCE_TOOLS`.
 
 ### Extra fields for the mock features
 - Announcements: `pinned` (boolean), `priority` (enum normal|important|urgent), `audience` (enum all|online|siwes|post-secondary).
@@ -330,98 +334,71 @@ has the signature the real call will use (`token, userId, …`). The server acti
 replacing a mock means changing only the service body.
 
 ### Announcements
-- **Service:** `lib/services/announcement.service.ts` — `fetchAnnouncements(token, userId)`, `markAnnouncementRead(token, userId, id)`
-- **Types:** `lib/types/announcement.types.ts` — `Announcement`, `AnnouncementCategory`
-- **Strapi:** `api::announcement.announcement` — `title` (string), `body` (richtext/text), `category` (enum `general|class|payment|event`), `important` (boolean), `publishedAt` (draft & publish), optional `audience` (enum `all|online|siwes|post-secondary`, or relation to batches). Read tracking: `api::announcement-read.announcement-read` — `announcement` (relation), `user` (relation), unique per pair.
-- **Permissions:** Authenticated: `announcement.find/findOne` (published only); `announcement-read.create` + `find` scoped to own user (policy). Admin (Module 7): full CRUD on announcements.
+
+**Done** (new-features module 2). Strapi: `announcement` (title, body, category, priority, pinned,
+audience) and `announcement-read` (announcement, user). Every logged-in user reads announcements;
+only staff create, pin or delete them (deleting also removes its read marks). Students create and
+see only their own read marks. The Authenticated-role permissions are added by Strapi on start-up
+(`src/utils/feature-permissions.ts`). The service is `lib/services/announcement.service.ts`.
 
 ### Batch change requests & hybrid days
-- **Service:** `lib/services/schedule-request.service.ts` — `fetchBatchChangeRequests`, `createBatchChangeRequest`, `fetchHybridDays`, `saveHybridDays`
-- **Types:** `lib/types/schedule-request.types.ts` — `BatchChangeRequest`, `HybridDaysPreference`
-- **Strapi:** `api::batch-change-request.batch-change-request` — `enrollment` (relation), `fromTimeBatch`/`toTimeBatch` (enum `morning|noon|evening`), `reason` (text, ≤500), `status` (enum `pending|approved|declined`, default pending), `adminNote` (text). On `enrollment`: `hybridDays` (json array of `Mon`…`Sat`).
-- **Permissions:** Authenticated: `create` and `find` own (policy on `enrollment.user`). Admin: `find`, `update` (approve/decline, Module 7).
+
+**Done** (new-features module 5). Strapi: `batch-change-request` (user, from/to time batch,
+reason, status, studentName, decidedAt; one pending at a time), `hybrid-plan` single type (`plan`
+json, staff edit, everyone reads), and on `enrollment`: `timeBatch` (set only by staff or by an
+approved request), `hybridDays` and `hybridDaysUpdatedAt` (the student's own in-person days).
+Service: `lib/services/schedule-request.service.ts`.
 
 ### Free data deliveries & line change
-- **Service:** `lib/services/free-data.service.ts` — `fetchDataDeliveries(token, userId, line)`, `fetchDataLineRequests`, `createDataLineRequest`
-- **Types:** `lib/types/free-data.types.ts` — `DataDelivery`, `DataLineChangeRequest`, `DataNetwork`
-- **Strapi:** `api::data-delivery.data-delivery` — `enrollment` (relation), `month` (integer 1–12), `network` (enum `Mtn|Glo|Airtel|mobile9`), `number` (string, 10 digits), `bundle` (string), `status` (enum `scheduled|delivered|failed`), `scheduledFor`, `deliveredAt` (datetime). `api::data-line-request.data-line-request` — `enrollment`, `network`, `number`, `status` (pending/approved/declined).
-- **Permissions:** Authenticated: `data-delivery.find` own; `data-line-request.create` + `find` own. Admin: full (Module 7 free data view).
+
+**Done** (new-features module 4). Strapi: `data-delivery` (user, month 1–12, network, number,
+bundle, status delivered/failed, method, transactionId, deliveredAt, recordedBy; one per student
+and month, saving again updates it) and `data-line-request` (user, network, number, status,
+decidedAt; one pending at a time). Students read their own; only staff record deliveries and
+decide requests. Months staff haven't recorded show as scheduled (nothing is marked delivered
+automatically). An approved change is used from the next delivery; the application's
+`numberForData` is left unchanged. Service: `lib/services/free-data.service.ts`.
 
 ### Referrals
-- **Service:** `lib/services/referral.service.ts` — `fetchReferralSummary(token, userId, username)`
-- **Types:** `lib/types/referral.types.ts` — `ReferralSummary`, `Referral`
-- **Strapi:** on `user` or `enrollment`: `myReferralCode` (string, unique, generated on enrolment). Referred students are enrollments whose existing `referralCode` equals it. Expose a custom endpoint `GET /api/referrals/me` returning masked names (first name + initial), joined date and paid status — never full records.
-- **Permissions:** Authenticated: the custom `me` endpoint only.
+
+**Done** (new-features module 6). `enrollment.myReferralCode` (unique, e.g. `SNC-ADEO4821`) is
+made by Strapi when a student applies (or on their first visit for older applications); students
+can't set or change it. `GET /api/referrals/me` returns the student's own code and the people whose
+`referralCode` matches (any letter case), as first name + initial, join date and paid/applied only.
+Service: `lib/services/referral.service.ts`.
 
 ### Support tickets
-- **Service:** `lib/services/support-ticket.service.ts` — `fetchTickets`, `createTicket`, `replyToTicket`
-- **Types:** `lib/types/support.types.ts` — `SupportTicket`, `TicketMessage`, `TicketCategory`, `TicketStatus`
-- **Strapi:** `api::support-ticket.support-ticket` — `user` (relation), `subject` (string ≤120), `category` (enum `payment|class|account|data|other`), `status` (enum `open|answered|resolved`). `api::ticket-message.ticket-message` — `ticket` (relation), `from` (enum `student|support`), `body` (text ≤2000), `author` (relation to user).
-- **Permissions:** Authenticated: create/find own tickets and messages (policy on `user`). Admin: full (Module 7 support inbox).
+
+**Done** (new-features module 3). Strapi: `support-ticket` (user, subject, category, status,
+studentName, studentEmail) and `ticket-message` (ticket, from, body, author). Students open
+tickets and reply to their own (`POST /api/support-tickets/:id/reply`); staff see all, reply as
+support and change the status. The owner and who wrote each message come from the login, never
+the request. Messages can't be read or written directly. Service:
+`lib/services/support-ticket.service.ts`. Not built yet: `assignedTo` and `internalNote`.
 
 ### Individual class schedules (Module 8c)
-- **Service:** `lib/services/individual-schedule.service.ts` — `fetchIndividualSchedules(token)`,
-  `fetchMyIndividualSchedule(token, userId)`, `saveIndividualSchedules(token, schedules)`,
-  `removeIndividualSchedule(token, userId)`
-- **Types / rules:** `lib/schedule/individual.ts` — `IndividualSchedule`, `PersonalDay`, `validateIndividual`
-- **Actions:** admin `actions/admin/individual-schedule.actions.ts` (flag + `requireAdmin()`;
-  students and whole batches are resolved from the real enrollments, "whole batch" = `batchName`);
-  student `getMyIndividualScheduleAction` in `actions/student/student.actions.ts` (own user id only).
-- **UI:** Batch schedule → Individual schedules (admin); Class schedule shows "Personal schedule"
-  while one applies, and the .ics / Google Calendar links use its days, start date and end date
-  (`UNTIL`), with online / in person in the event title.
-- **Strapi content type:** `api::individual-schedule.individual-schedule` —
-  `user` (relation, oneToOne to users-permissions user, unique: one personal schedule per student),
-  `enrollment` (relation to enrollment), `days` (json: 7 × `{ day, off, start "HH:MM", end "HH:MM",
-  mode "online"|"in-person" }`), `from` (date, optional), `until` (date, optional),
-  `reason` (string, ≤80, shown to the student), `baseTimetable` (enum `morning|noon|evening`,
-  optional), `groupLabel` (string, optional, e.g. "Batch 3" when set for a whole batch),
-  `updatedBy` (relation to user).
-- **Permissions:** Authenticated: `find` **own only** (policy on `user` = me; never other students').
-  Admin role / server token: `find`, `create`, `update`, `delete`.
-- **Notes:** saving for several students should be one request (a custom bulk route, or a
-  transaction) so a batch is never half-updated. Add an audit entry (`schedule_updated`) per save
-  and removal once it's real.
+
+**Done** (new-features module 7). Strapi: `individual-schedule` (user, enrollmentDocumentId,
+studentName, email, batchName, days json, from, until, reason, baseTimetable, groupLabel, setBy).
+One per student. Staff save many at once with `POST /api/individual-schedules/bulk` in one
+transaction (a refused save changes nobody); saving again replaces. Students read only their own,
+without `setBy`. The admin actions use the admin's own login for these calls (the server token's
+permissions don't include this type). Service: `lib/services/individual-schedule.service.ts`.
 
 ### Semesters and promotion (Module 8d)
-- **Service:** `lib/services/semester.service.ts` — `fetchSessions`, `saveSession`, `deleteSession`,
-  `setCurrentSession`, `fetchSemesterSettings`, `saveSemesterSettings`, `fetchSemesterRecords`,
-  `fetchSemesterRecord(token, userId)`, `saveSemesterRecords` (all take the token first).
-- **Rules:** `lib/semester/semesters.ts` — due = a semester has ended (plus grace days) since the
-  student last moved; instalments needed for semester s = ceil(s × parts / 4) (Gold 1, Silver 1 per
-  2 semesters, Bronze 1 per semester); "cleared" = the next semester (or, in Semester 4, the whole
-  plan) is paid; promoting from Semester 4 marks Completed; undo removes the latest move only (never
-  the starting semester; a wrong one is corrected with "Set semester", recorded as a `set`).
-  Fee progress always comes from the **real** payments and dues (`feeProgressFrom`).
-- **Actions:** admin `actions/admin/semester.actions.ts` (flag + `requireAdmin()`; promotion
-  re-reads students, fees and settings on the server); student `getMySemesterAction` (own record only,
-  without who moved them). Add enrollee sends `startingSemester` (flag on).
-- **UI:** `/dashboard/semesters` (admin, sidebar count of students due), Settings → Academic,
-  student Overview semester card (only when "Show semesters to students" is on).
-- **Strapi content types / fields:**
-  - `api::academic-session.academic-session` — `name` (string, unique, `YYYY/YYYY`), `semesters`
-    (repeatable component `semester-dates`: `number` 1–4, `start` date, `end` date; exactly 4),
-    `isCurrent` (boolean; only one true — enforce in a lifecycle hook).
-  - `api::academic-setting.academic-setting` (single type) — `semesterLengthMonths` (integer 3|4|6),
-    `graceDays` (integer 0–60), `holdUntilPaid`, `requireNote`, `showToStudents`, `notifyStudents` (booleans).
-  - On `enrollment`: `semester` (integer 1–4, default 1), `semesterStatus` (enum `active|completed`),
-    `semesterSince` (datetime), `semesterSession` (string or relation to academic-session),
-    `completedAt` (datetime).
-  - `api::semester-move.semester-move` — `enrollment` (relation), `from` (integer), `to` (string:
-    `1`–`4` or `completed`), `kind` (enum `start|promote|set`: `start` = the starting placement from
-    Add enrollee / transfers, never undoable; `set` = an admin correction via "Set semester", note
-    required), `note` (string ≤120), `by` (relation to user), `notified` (boolean), `createdAt`. Undo
-    deletes the latest move (refused for `start`) and restores the enrollment fields in one request
-    (custom route), so the two can't disagree.
-- **Permissions:** Authenticated: read **own** enrollment semester fields and own semester-moves,
-  read academic sessions and the `showToStudents` flag; nothing else. Admin role / server token:
-  full on all four.
-- **Notifications (not built):** "Notify students" only records `notified: true` on each move. Real
-  messages need a sender: an email template ("You've moved up to Semester N" / "You've completed the
-  programme"), sent from a `semester-move` afterCreate lifecycle hook when `notifyStudents` is on, or
-  an in-portal announcement to that student. Nothing is sent today.
-- **Notes:** promoting many students should be one bulk request in a transaction; add an audit entry
-  per promotion and undo once it's real.
+
+**Done** (new-features module 8), shaped like the service the admin pages already use:
+- `academic-session` (key `YYYY/YYYY` unique, semesters json ×4, isCurrent). Staff save with
+  `POST /api/academic-sessions/save` and pick the current one with `POST /api/academic-sessions/current`;
+  exactly one is current; the current or last one can't be deleted. Strapi adds the 2026/2027
+  session on first start so the calendar is never empty.
+- `academic-setting` single type (lengthMonths 3/4/6, graceDays 0–60, holdUntilPaid, requireNote,
+  showToStudents, notify). Defaults apply until staff save.
+- `semester-record`, one per student (semester 1–4, status, since, session, completedAt,
+  enrolledAt, history json of moves). Staff save with `POST /api/semester-records/bulk` in one
+  transaction (a promotion never half-applies); students read only their own, without who moved them.
+The promote / undo / set rules stay in `lib/semester/semesters.ts`. Admin calls use the admin's
+own login. Not built: notification emails ("Notify students" is still only recorded on each move).
 
 ## Other Module 6 items
 

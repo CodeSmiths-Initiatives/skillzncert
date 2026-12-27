@@ -1,0 +1,20 @@
+{
+  "kind": "collectionType",
+  "collectionName": "data_line_requests",
+  "info": {
+    "singularName": "data-line-request",
+    "pluralName": "data-line-requests",
+    "displayName": "Data Line Request",
+    "description": "A student asking to receive their free data on a different line"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "attributes": {
+    "user": { "type": "relation", "relation": "manyToOne", "target": "plugin::users-permissions.user" },
+    "network": { "type": "enumeration", "enum": ["Mtn", "Glo", "Airtel", "mobile9"], "required": true },
+    "number": { "type": "string", "required": true, "regex": "^[1-9][0-9]{9}$" },
+    "status": { "type": "enumeration", "enum": ["pending", "approved", "declined"], "default": "pending", "required": true },
+    "decidedAt": { "type": "datetime" }
+  }
+}

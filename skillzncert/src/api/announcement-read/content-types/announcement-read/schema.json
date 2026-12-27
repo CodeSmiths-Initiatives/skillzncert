@@ -1,0 +1,17 @@
+{
+  "kind": "collectionType",
+  "collectionName": "announcement_reads",
+  "info": {
+    "singularName": "announcement-read",
+    "pluralName": "announcement-reads",
+    "displayName": "Announcement Read",
+    "description": "Which student has read which announcement"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "attributes": {
+    "announcement": { "type": "relation", "relation": "manyToOne", "target": "api::announcement.announcement" },
+    "user": { "type": "relation", "relation": "manyToOne", "target": "plugin::users-permissions.user" }
+  }
+}

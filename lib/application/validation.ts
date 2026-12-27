@@ -1,22 +1,19 @@
 import { GRADUATE_PLANS_ENABLED, NEW_FEATURES_ENABLED } from "@/lib/config/features";
 import type { ApplicationFiles, ApplicationForm } from "@/lib/types/application.types";
 import { FILE_RULES, GRADUATE_CATEGORY, SIWES_CATEGORY } from "./fields";
+import { nameError } from "./name-rule";
 import { PHONE_ERROR, normalisePhone } from "./phone";
 
 /**
  * Same rules as the original onboarding form, with readable messages.
- * Names additionally allow 2–20 letters to match the Strapi schema (so Strapi never
+ * Names follow lib/application/name-rule.ts, the same rule as the Strapi schema (so Strapi never
  * rejects a name the form accepted). New-feature fields are only checked when the flag is on.
  */
 export type ApplicationErrorKey = keyof ApplicationForm | keyof ApplicationFiles;
 export type ApplicationErrors = Partial<Record<ApplicationErrorKey, string>>;
 
 function name(value: string, label: string): string | undefined {
-  if (!value.trim()) return `Enter your ${label.toLowerCase()}.`;
-  if (value.includes(" ")) return `${label} can't contain spaces. Use one name only.`;
-  if (/\d/.test(value)) return `${label} can't contain numbers.`;
-  if (!/^[a-zA-Z]+$/.test(value)) return `${label} can only contain letters (A–Z).`;
-  if (value.length < 2 || value.length > 20) return `${label} must be 2–20 letters long.`;
+  return nameError(value, label);
 }
 
 function phone(value: string, what: string): string | undefined {

@@ -5,6 +5,7 @@
  * Students, payments and dues are read from the real Strapi data (server token); fee progress
  * and "due" are always recomputed here, never taken from the browser.
  */
+import { StrapiError } from "@/lib/services/strapi";
 import { requireAdmin } from "@/lib/auth/guards";
 import { adminReadToken } from "@/lib/auth/admin-token";
 import { NEW_FEATURES_ENABLED } from "@/lib/config/features";
@@ -64,6 +65,13 @@ export type SemesterRow = {
   fee: FeeProgress;
 };
 
+/** A readable message for a failed call: Strapi's own refusal, or "couldn't reach the server". */
+function failed(where: string, error: unknown): { ok: false; message: string } {
+  console.error(`[semesters] ${where}`, error);
+  if (error instanceof StrapiError && error.status === 400) return { ok: false, message: error.message };
+  return { ok: false, message: UNREACHABLE };
+}
+
 async function allEnrollments(token: string): Promise<EnrolleeData[]> {
   const out: EnrolleeData[] = [];
   for (let page = 1; page <= 50; page++) {
@@ -74,11 +82,12 @@ async function allEnrollments(token: string): Promise<EnrolleeData[]> {
   return out;
 }
 
-async function loadAll(token: string) {
+/** token: admin-wide reads (server token); own: the admin's own login, for the semester data. */
+async function loadAll(token: string, own: string) {
   const [sessions, settings, records, enrollments, dues, payments] = await Promise.all([
-    fetchSessions(token),
-    fetchSemesterSettings(token),
-    fetchSemesterRecords(token),
+    fetchSessions(own),
+    fetchSemesterSettings(own),
+    fetchSemesterRecords(own),
     allEnrollments(token),
     fetchAllPaymentDues(token),
     fetchAllPayments(token),
@@ -119,7 +128,7 @@ export async function adminSemestersAction(): Promise<Result<{ sessions: Session
   const g = await guard();
   if (!g.ok) return g;
   try {
-    return { ok: true, data: await loadAll(adminReadToken(g.token)) };
+    return { ok: true, data: await loadAll(adminReadToken(g.token), g.token) };
   } catch (error) {
     console.error("[semesters] load", error);
     return { ok: false, message: UNREACHABLE };
@@ -131,7 +140,7 @@ export async function adminSemestersDueCountAction(): Promise<number> {
   const g = await guard();
   if (!g.ok) return 0;
   try {
-    return (await loadAll(adminReadToken(g.token))).rows.filter((r) => r.due).length;
+    return (await loadAll(adminReadToken(g.token), g.token)).rows.filter((r) => r.due).length;
   } catch {
     return 0;
   }
@@ -150,7 +159,7 @@ export async function adminPromoteStudentsAction(input: { userIds: unknown; hold
 
   let data: Awaited<ReturnType<typeof loadAll>>;
   try {
-    data = await loadAll(token);
+    data = await loadAll(token, g.token);
   } catch (error) {
     console.error("[semesters] promote load", error);
     return { ok: false, message: UNREACHABLE };
@@ -185,7 +194,11 @@ export async function adminPromoteStudentsAction(input: { userIds: unknown; hold
       message: summary.heldOwing ? "Everyone selected still owes fees for the next semester, so no one was promoted." : "These students have already completed the programme.",
     };
   }
-  await saveSemesterRecords(token, out);
+  try {
+    await saveSemesterRecords(g.token, out);
+  } catch (error) {
+    return failed("promote save", error);
+  }
   return { ok: true, data: summary };
 }
 
@@ -194,13 +207,23 @@ export async function adminUndoSemesterMoveAction(userId: unknown): Promise<Resu
   if (!g.ok) return g;
   if (typeof userId !== "number" || !Number.isInteger(userId)) return { ok: false, message: "We couldn't find that student." };
   const token = adminReadToken(g.token);
-  const [records, sessions] = await Promise.all([fetchSemesterRecords(token), fetchSessions(token)]);
+  let records: Map<number, StudentSemester>;
+  let sessions: Sessions;
+  try {
+    [records, sessions] = await Promise.all([fetchSemesterRecords(g.token), fetchSessions(g.token)]);
+  } catch (error) {
+    return failed("undo load", error);
+  }
   const r = records.get(userId);
   if (!r || !r.history.length) return { ok: false, message: "There's nothing to undo for this student." };
   if (!canUndo(r)) return { ok: false, message: "The starting semester can't be undone. Use Set semester to correct it." };
   const prev = undoLatest(r, sessions);
   if (!prev) return { ok: false, message: "There's nothing to undo for this student." };
-  await saveSemesterRecords(token, [prev]);
+  try {
+    await saveSemesterRecords(g.token, [prev]);
+  } catch (error) {
+    return failed("undo save", error);
+  }
   return { ok: true, data: prev };
 }
 
@@ -217,7 +240,7 @@ export async function adminSetSemesterAction(input: { userId: unknown; semester:
   const token = adminReadToken(g.token);
   let data: Awaited<ReturnType<typeof loadAll>>;
   try {
-    data = await loadAll(token);
+    data = await loadAll(token, g.token);
   } catch (error) {
     console.error("[semesters] set load", error);
     return { ok: false, message: UNREACHABLE };
@@ -226,7 +249,11 @@ export async function adminSetSemesterAction(input: { userId: unknown; semester:
   if (!row) return { ok: false, message: "We couldn't find that student." };
   if (row.record.status === "active" && row.record.semester === to) return { ok: false, message: `${row.name} is already in Semester ${to}.` };
   const next = setSemester(row.record, to, g.user.username, note, sessionAt(data.sessions, data.today));
-  await saveSemesterRecords(token, [next]);
+  try {
+    await saveSemesterRecords(g.token, [next]);
+  } catch (error) {
+    return failed("set save", error);
+  }
   return { ok: true, data: next };
 }
 
@@ -243,40 +270,57 @@ export async function adminSaveSessionAction(input: { key: unknown; semesters: u
   const invalid = validateSession(key, semesters);
   if (invalid) return { ok: false, message: invalid };
   const token = adminReadToken(g.token);
-  const current = await fetchSessions(token);
-  const original = typeof input.originalKey === "string" ? input.originalKey : null;
-  if (key !== original && current.list.some((s) => s.key === key)) return { ok: false, message: `The ${key} session already exists. Edit it instead.` };
-  if (original && original !== key) await deleteSession(token, original);
-  const saved = await saveSession(token, { key, semesters }, input.makeCurrent === true || current.current === original);
-  return { ok: true, data: saved };
+  try {
+    const current = await fetchSessions(g.token);
+    const original = typeof input.originalKey === "string" ? input.originalKey : null;
+    if (key !== original && current.list.some((s) => s.key === key)) return { ok: false, message: `The ${key} session already exists. Edit it instead.` };
+    const saved = await saveSession(g.token, { key, semesters }, input.makeCurrent === true || current.current === original);
+    // Renamed: remove the old one only after the new one is saved
+    if (original && original !== key) return { ok: true, data: await deleteSession(g.token, original) };
+    return { ok: true, data: saved };
+  } catch (error) {
+    return failed("save session", error);
+  }
 }
 
 export async function adminDeleteSessionAction(key: unknown): Promise<Result<Sessions>> {
   const g = await guard();
   if (!g.ok) return g;
   const token = adminReadToken(g.token);
-  const s = await fetchSessions(token);
-  if (typeof key !== "string" || !s.list.some((x) => x.key === key)) return { ok: false, message: "That session no longer exists." };
-  if (s.current === key) return { ok: false, message: "You can't delete the current session. Make another one current first." };
-  if (s.list.length <= 1) return { ok: false, message: "Keep at least one session." };
-  return { ok: true, data: await deleteSession(token, key) };
+  try {
+    const s = await fetchSessions(g.token);
+    if (typeof key !== "string" || !s.list.some((x) => x.key === key)) return { ok: false, message: "That session no longer exists." };
+    if (s.current === key) return { ok: false, message: "You can't delete the current session. Make another one current first." };
+    if (s.list.length <= 1) return { ok: false, message: "Keep at least one session." };
+    return { ok: true, data: await deleteSession(g.token, key) };
+  } catch (error) {
+    return failed("delete session", error);
+  }
 }
 
 export async function adminSetCurrentSessionAction(key: unknown): Promise<Result<Sessions>> {
   const g = await guard();
   if (!g.ok) return g;
   const token = adminReadToken(g.token);
-  const s = await fetchSessions(token);
-  if (typeof key !== "string" || !s.list.some((x) => x.key === key)) return { ok: false, message: "That session no longer exists." };
-  return { ok: true, data: await setCurrentSession(token, key) };
+  try {
+    const s = await fetchSessions(g.token);
+    if (typeof key !== "string" || !s.list.some((x) => x.key === key)) return { ok: false, message: "That session no longer exists." };
+    return { ok: true, data: await setCurrentSession(g.token, key) };
+  } catch (error) {
+    return failed("current session", error);
+  }
 }
 
 export async function adminGetSemesterSettingsAction(): Promise<Result<{ settings: SemesterSettings; sessions: Sessions }>> {
   const g = await guard();
   if (!g.ok) return g;
   const token = adminReadToken(g.token);
-  const [settings, sessions] = await Promise.all([fetchSemesterSettings(token), fetchSessions(token)]);
-  return { ok: true, data: { settings, sessions } };
+  try {
+    const [settings, sessions] = await Promise.all([fetchSemesterSettings(g.token), fetchSessions(g.token)]);
+    return { ok: true, data: { settings, sessions } };
+  } catch (error) {
+    return failed("settings load", error);
+  }
 }
 
 export async function adminSaveSemesterSettingsAction(input: unknown): Promise<Result<SemesterSettings>> {
@@ -293,5 +337,9 @@ export async function adminSaveSemesterSettingsAction(input: unknown): Promise<R
   };
   const invalid = validateSettings(value);
   if (invalid) return { ok: false, message: invalid };
-  return { ok: true, data: await saveSemesterSettings(adminReadToken(g.token), value) };
+  try {
+    return { ok: true, data: await saveSemesterSettings(g.token, value) };
+  } catch (error) {
+    return failed("settings save", error);
+  }
 }

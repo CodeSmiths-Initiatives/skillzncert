@@ -1,0 +1,19 @@
+{
+  "kind": "collectionType",
+  "collectionName": "ticket_messages",
+  "info": {
+    "singularName": "ticket-message",
+    "pluralName": "ticket-messages",
+    "displayName": "Ticket Message",
+    "description": "One message in a support ticket"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "attributes": {
+    "ticket": { "type": "relation", "relation": "manyToOne", "target": "api::support-ticket.support-ticket", "inversedBy": "messages" },
+    "from": { "type": "enumeration", "enum": ["student", "support"], "required": true },
+    "body": { "type": "text", "required": true, "minLength": 2, "maxLength": 2000 },
+    "author": { "type": "relation", "relation": "manyToOne", "target": "plugin::users-permissions.user" }
+  }
+}

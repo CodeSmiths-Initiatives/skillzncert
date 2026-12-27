@@ -1,0 +1,19 @@
+{
+  "kind": "collectionType",
+  "collectionName": "revenue_partners",
+  "info": {
+    "singularName": "revenue-partner",
+    "pluralName": "revenue-partners",
+    "displayName": "Revenue Partner",
+    "description": "Who shares plan revenue, and their percentage. Active partners must add up to 100%."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "attributes": {
+    "name": { "type": "string", "required": true, "maxLength": 120 },
+    "percent": { "type": "decimal", "required": true, "min": 0, "max": 100 },
+    "active": { "type": "boolean", "default": true },
+    "effectiveFrom": { "type": "date" }
+  }
+}

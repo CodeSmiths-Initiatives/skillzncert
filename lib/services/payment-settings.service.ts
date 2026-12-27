@@ -1,14 +1,13 @@
 import "server-only";
-/* eslint-disable @typescript-eslint/no-unused-vars -- mock services keep the real call signature (token) */
 import { PLAN_CATEGORY_INFO } from "@/lib/landing/plans";
 import { PLATFORM_FEE_KOBO } from "@/lib/payments/pricing";
 import type { PlanCategory, PlanTier } from "@/lib/plan-intent";
-import { sharedStore } from "./mock-store";
+import { strapi } from "./strapi";
 
 /**
- * MOCK — payment settings editor. The REAL prices come from lib/payment-plans.ts and the
- * fee from PLATFORM_FEE_KOBO; this draft never affects checkout. Future Strapi:
- * `plan` collection + `payment-setting` single type (see BACKEND_TODO.md).
+ * Payment settings editor: a DRAFT saved in Strapi (/api/payment-setting, staff only).
+ * The REAL prices still come from lib/payment-plans.ts and the fee from PLATFORM_FEE_KOBO;
+ * this draft never affects checkout. Wiring checkout to it is a separate, finance-approved step.
  */
 export type PlanSetting = {
   category: PlanCategory;
@@ -44,12 +43,24 @@ export function livePaymentSettings(): PaymentSettings {
   };
 }
 
-export async function fetchPaymentSettingsDraft(_token: string): Promise<PaymentSettings> {
-  return structuredClone(sharedStore("payment-settings", livePaymentSettings));
+export async function fetchPaymentSettingsDraft(token: string): Promise<PaymentSettings> {
+  const json = await strapi<{ data: { feeKobo?: number | null; plans?: PlanSetting[] | null; savedAt?: string | null } | null }>(
+    token,
+    "/payment-setting"
+  ).catch((error) => {
+    // Never saved yet: start from the live prices
+    if (error?.status === 404) return { data: null };
+    throw error;
+  });
+  const d = json?.data;
+  if (!d?.plans?.length) return livePaymentSettings();
+  return { feeKobo: d.feeKobo ?? PLATFORM_FEE_KOBO, plans: d.plans, savedAt: d.savedAt ?? null };
 }
 
-export async function savePaymentSettingsDraft(_token: string, draft: PaymentSettings): Promise<PaymentSettings> {
-  const store = sharedStore("payment-settings", livePaymentSettings);
-  Object.assign(store, structuredClone(draft), { savedAt: new Date().toISOString() });
-  return structuredClone(store);
+export async function savePaymentSettingsDraft(token: string, draft: PaymentSettings): Promise<PaymentSettings> {
+  const json = await strapi<{ data: { feeKobo: number; plans: PlanSetting[]; savedAt: string } }>(token, "/payment-setting", {
+    method: "PUT",
+    body: { data: { feeKobo: draft.feeKobo, plans: draft.plans } },
+  });
+  return { feeKobo: json.data.feeKobo, plans: json.data.plans, savedAt: json.data.savedAt };
 }
